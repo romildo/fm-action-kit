@@ -17,6 +17,19 @@ and standard-library data classes. The build system is Hatchling.
 
 ## Phase 2: backend generators
 
+### Phase 2.1: common backend contract (implemented)
+
+The [backend contract](backends.md) defines explicit native and runtime-check
+capability declarations, normalized-action feature extraction, structured
+diagnostics and an abstract collection renderer. Unsupported and
+runtime-dependent actions are skipped in this stage; unavailable
+presentation metadata produces warnings without weakening matching
+conditions. Rendering produces only in-memory text artifacts with validated
+relative paths. Aggregate rendering accommodates both file-per-action and
+single-file formats.
+
+### Phase 2.2 and 2.3: concrete adapters (planned)
+
 Implement a shared DES-EMA generator and PCManFM-Qt-specific adapter. Implement
 a separate Thunar XML adapter. Test native semantics rather than presuming
 compatibility. Backends accept normalized model objects, return generated

@@ -1,0 +1,158 @@
+# Backend contract
+
+Phase 2.1 establishes a backend-independent assessment and generation
+interface. Concrete adapters are not yet implemented.
+
+## Modules
+
+- `backends/capabilities.py`: capability declarations and requirement
+  extraction from normalized action definitions.
+- `backends/diagnostics.py`: structured, per-action compatibility assessment.
+- `backends/base.py`: abstract backend, generation result and text artifacts.
+
+The YAML schema and normalized action model are unchanged. The public API is
+exported from `fm_action_kit.backends`.
+
+## Capability declarations
+
+A backend declares its identifier and two disjoint feature sets:
+
+```python
+from fm_action_kit.backends import BackendCapabilities, Feature
+
+capabilities = BackendCapabilities(
+    "example",
+    native=frozenset({
+        Feature.SELECTION_CONTEXT,
+        Feature.COUNT_EXACT,
+        Feature.KIND_FILES,
+        Feature.LOCAL_SCHEME,
+        Feature.DIRECT_COMMAND,
+        Feature.SELECTION_PATHS,
+        Feature.SINGLE_DEPENDENCY,
+    }),
+)
+```
+
+This is an illustrative capability set, not an actual supported backend.
+Omitted features are unsupported. Native support means the backend can
+represent the feature without changing the required semantics, subject to
+its checks of concrete values and combinations. The capability set is a
+coarse declaration; the adapter must add further diagnostics when specific
+values or combinations cannot be rendered accurately.
+
+| Feature group | Meaning |
+| --- | --- |
+| Alternatives | Entire OR of matching clauses; clauses must not be silently dropped |
+| Contexts | Selection exposure, selection-only restriction, background-only restriction, or both contexts |
+| Counts | Exact, unrestricted positive count, lower bound, upper bound, bounded range |
+| Object kinds | All effective items must satisfy the requested kind; links are link objects |
+| Schemes | Local-only or explicit allowed scheme list, applied to all effective items |
+| MIME types and patterns | Per-item positive matches, preserving exact versus wildcard MIME and basename patterns |
+| Dependencies | One or multiple required executables; native support must enforce all declared dependencies |
+| Execution | Direct commands or available registered helper implementations |
+| Arguments | Faithful literal arguments, each semantic reference, and optional reference prefix |
+| Presentation | Localized label, description, localized description, icon; best effort with diagnostics |
+
+The feature enumeration distinguishes singular and plural references as they
+must preserve different argument boundaries.
+
+A selection-only clause can implicitly exclude background invocation: the
+action model defines background as one effective directory. If kind excludes
+directories or count excludes one, the clause needs selection exposure
+(`SELECTION_CONTEXT`) but not an explicit selection-only discriminator
+(`SELECTION_ONLY`). This inference is valid only if the adapter faithfully
+represents the count and kind semantics of the effective background item.
+For example, Meld's two- or three-item clauses exclude directory background,
+whereas a single-item duplication clause cannot rely on that inference.
+
+Runtime-checkable features are limited to predicates, not missing command or
+argument transports or missing menu exposure. A backend declaring a runtime
+check must be able to show the action for a superset of intended invocations
+and pass all input needed to the guard. A guard cannot expose an action in a
+missing menu, reconstruct an unavailable full selection, distinguish an
+unobservable invocation context, or safely repair an incorrectly transported
+argument. The `SELECTION_ONLY` or `BACKGROUND_ONLY` runtime features are
+permissible only when the intended context can actually be observed and
+its menu can be reached.
+
+## Compatibility assessment
+
+```python
+from fm_action_kit.backends import assess_action
+from fm_action_kit.loader import load_catalog
+
+action = load_catalog().get("vscode-diff")
+assessment = assess_action(action, capabilities)
+print(assessment.compatibility)
+for diagnostic in assessment.diagnostics:
+    print(diagnostic.severity, diagnostic.code, diagnostic.location, diagnostic.message)
+```
+
+An assessment records the action ID, backend ID, requirements, and a tuple
+of structured diagnostics. Locations are JSON-pointer-like paths in the
+original action definition, including fields filled by defaults during
+normalization. Each diagnostic includes a stable code, optional feature,
+message, and compatibility impact.
+
+| Compatibility | Meaning | Generate in Phase 2.1? |
+| --- | --- | --- |
+| Native | All essential features can be represented; presentation warnings are allowed | Yes, when a concrete adapter exists |
+| Runtime validation | No unsupported essential feature, but one or more guards are required | No |
+| Unsupported | A mandatory feature or backend constraint cannot be represented, or the action excludes the backend | No |
+
+Unsupported takes precedence over runtime validation. An incompatible
+alternative prevents generation of the entire action, rather than producing
+a subset of its behavior. A missing optional icon or translation does not
+change the matching or invocation semantics, but it produces a warning.
+The backend must still provide a usable action label.
+
+## Concrete adapter interface
+
+Extend `Backend`, declare `BackendCapabilities` in its constructor, and
+implement `_render(actions)` for a tuple of fully native, normalized actions.
+The public `assess(action)` and `generate(actions)` entry points implement
+the common policy. Override `additional_diagnostics(action)` for constraints
+not expressible by a feature set. These diagnostics may only add
+restrictions or presentation warnings; the common assessment is preserved.
+
+Callers pass a catalog's `actions` tuple (or another iterable of validated
+actions) to `generate`. For each call:
+
+1. Sort actions by stable ID and reject duplicate IDs.
+2. Assess each whole action, including backend include/exclude filters.
+3. Retain only native actions for rendering. Record a deferred-generation
+   diagnostic for runtime-validation actions; skip unsupported actions.
+4. Invoke the renderer at most once with the native actions.
+5. Validate the returned artifacts and sort them by path.
+
+Rendering a collection, rather than a single action per call, supports
+both one file per action (DES-EMA) and a shared file (Thunar XML).
+The renderer must represent every action it receives, without attempting
+to silently filter or weaken any action. If rendering cannot succeed, it
+must raise an error rather than return incomplete content. The common layer
+cannot inspect native syntax or verify semantic fidelity of concrete output;
+adapter tests and desktop integration tests are required.
+
+`GenerationResult` provides per-action assessments, generated and skipped
+action IDs, and a tuple of `Artifact` objects. Each artifact is UTF-8 text
+with a canonical output-relative POSIX path. Absolute paths, parent traversal,
+noncanonical names, control characters, invalid UTF-8, duplicate paths and
+file/directory collisions are rejected. Artifacts are in memory only;
+the contract does not write files, follow filesystem links, merge existing
+configurations, or execute actions. A future writer must enforce containment
+and collision policy against real filesystem state as well.
+
+No runtime guard, native renderer registry, `generate` CLI or installer is
+exposed in this stage. Even if a capability declaration marks a predicate as
+runtime-checkable, the common layer will not emit that action. Future runtime
+execution must explicitly integrate and exercise its guard before lifting
+this restriction. Similarly, adapters must not declare helper-command support
+unless the named helper can actually be dispatched safely.
+
+## Testing
+
+`tests/test_backends.py` provides synthetic backends for both per-action
+artifacts and aggregate output. This verifies generic contract behavior
+without implying actual file-manager compatibility. Phase 2.2 will add
+native rendering tests, escaping tests, and PCManFM-Qt-specific checks.
