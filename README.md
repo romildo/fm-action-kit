@@ -8,7 +8,8 @@ or a shared Thunar UCA XML document, and implements Duplicate, Follow
 Symbolic Links and Append Images runtime helpers. Per-user installation,
 updates, uninstall, relinquishing ownership, status and interrupted-operation
 recovery are available. See the [release readiness review](docs/release-readiness.md)
-for the automated review results and remaining release gates.
+for the automated review results and remaining release gates. Phase 5.2
+desktop acceptance is in progress; see the [desktop test protocol](docs/desktop-testing.md).
 
 ## Getting started
 

@@ -63,6 +63,9 @@ See the detailed backend and runtime contracts in
 
 ### Phase 5.2 — Desktop integration
 
+Use the [desktop integration protocol](desktop-testing.md) and complete
+a separate [results template](desktop-test-results.md) for each session.
+
 Use a disposable local test directory and, where possible, a dedicated
 configuration/session. Record file manager, library, desktop/session and
 application versions. Run the backend-specific manual checks and runtime

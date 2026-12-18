@@ -138,7 +138,8 @@ and recovery protocol, command semantics and limitations.
   record remaining release gates in the [release readiness review](release-readiness.md).
 - **5.2 — Desktop integration:** verify the generated actions and management
   workflow on real PCManFM-Qt and Thunar sessions, recording versions,
-  results and known native limitations.
+  results and known native limitations. The [desktop integration protocol](desktop-testing.md)
+  and [results template](desktop-test-results.md) define the manual acceptance gate.
 - **5.3 — Packaging and documentation:** verify clean source and wheel
   installation, development on NixOS, dependency documentation and release
   metadata. Keep declarative system-wide integration in Phase 6.
