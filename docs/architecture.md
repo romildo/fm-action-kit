@@ -73,17 +73,36 @@ for source references, compatibility limitations and desktop smoke tests.
 
 ## Phase 3: runtime helpers
 
-- Duplicate: preserve symbolic links, including dangling links; do not
-  overwrite any existing destination; atomic collision handling; preserve
-  numbered naming with last suffix on files, full name for directories;
-  reject special files; surface errors and a nonzero status.
-- Follow links: resolve final existing targets relative to the link parent;
-  handle dangling/cyclic links; encode file URIs; invoke a typed D-Bus
-  ShowItems request or a suitable backend-specific reveal operation.
-- Append images: explicit input order, explicit output path, no silent overwrite.
+### Phase 3.1: Duplicate (implemented)
 
-Implement helper dispatch only after the operations are ready. Do not execute
-arbitrary helper names from catalog files.
+- Allowlisted `run-helper duplicate -- PATH` CLI, independent of catalog
+  loading. No arbitrary helper names are executed.
+- Copy regular files, directories and literal link objects to a private
+  sibling staging directory, including dangling and cyclic symlinks.
+  Reject special files anywhere in a tree and detected source changes.
+- Publish under numbered sibling names with Linux `renameat2` and
+  `RENAME_NOREPLACE`, retrying existing destinations, including dangling
+  links; refuse filesystems without atomic non-replacing rename.
+- Render the registered helper through existing argument serializers,
+  with an implicit dependency on the dispatcher and an exact helper signature.
+  Thunar's working-directory contract permits a conservative selection-only
+  runtime check. PCManFM-Qt cannot distinguish the unrestricted Duplicate
+  invocation from a folder background, so the bundled action remains
+  skipped there; custom file-only versions are representable.
+
+See [Runtime helpers](runtime-helpers.md) for metadata and concurrency
+limitations, source references and smoke tests.
+
+### Phase 3.2: Follow Symbolic Links (planned)
+
+Resolve final existing targets relative to the link parent; handle
+dangling/cyclic links; encode file URIs; invoke a typed D-Bus ShowItems
+request or a suitable backend-specific reveal operation. Implement exact
+link-object runtime matching where the full selection can be transported.
+
+### Phase 3.3: Append images (planned)
+
+Explicit input order, explicit output path, no silent overwrite.
 
 ## Phase 4: install and manage
 

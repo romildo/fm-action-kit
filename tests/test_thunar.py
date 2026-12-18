@@ -8,6 +8,7 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -60,15 +61,15 @@ class ThunarXmlTests(unittest.TestCase):
         backend = ThunarBackend()
         result = backend.generate(catalog)
         self.assertEqual(result, backend.generate(reversed(catalog)))
-        self.assertEqual(result.skipped_action_ids, ("duplicate", "follow-symlink"))
-        self.assertEqual(len(result.generated_action_ids), 10)
+        self.assertEqual(result.skipped_action_ids, ("follow-symlink",))
+        self.assertEqual(len(result.generated_action_ids), 11)
         self.assertEqual(len(result.artifacts), 1)
         self.assertEqual(result.artifacts[0].path, "uca.xml")
         root = ET.fromstring(result.artifacts[0].content)
         self.assertEqual(root.tag, "actions")
         ids = [e.findtext("unique-id") for e in root]
-        self.assertEqual(len(ids), 11)
-        self.assertEqual(len(set(ids)), 11)
+        self.assertEqual(len(ids), 12)
+        self.assertEqual(len(set(ids)), 12)
         self.assertTrue(all(a.compatibility is Compatibility.RUNTIME_VALIDATION
                             for a in result.assessments if a.action_id in result.generated_action_ids))
         self.assertFalse(any(d.code is DiagnosticCode.RUNTIME_GENERATION_DEFERRED
@@ -180,11 +181,11 @@ class ThunarShellTests(unittest.TestCase):
                       lambda m: "%" if m[1] == "%" else
                       " ".join(shlex.quote(v) for v in values[m[1]]), command)
 
-    def run_action(self, action, *, paths=None, uris=None, path=None):
+    def run_action(self, action, *, paths=None, uris=None, path=None, cwd=None):
         entry, = entries(action)
         command = self.expand(entry.findtext("command"), paths or self.paths, uris or self.uris)
         return subprocess.run(
-            ["/bin/sh", "-c", command], cwd=self.root, capture_output=True,
+            ["/bin/sh", "-c", command], cwd=cwd or self.root, capture_output=True,
             env={**os.environ, "PATH": str(self.bin) if path is None else path},
             check=False,
         )
@@ -251,6 +252,48 @@ class ThunarShellTests(unittest.TestCase):
         result = self.run_action(action)
         self.assertEqual(result.returncode, 127)
         self.assertIn(b"required executable unavailable", result.stderr)
+
+    def test_duplicate_actual_dispatch_and_background_refusal(self):
+        cli = self.bin / "fm-action-kit"
+        module_path = Path(__file__).resolve().parents[1] / "src"
+        cli.write_text(
+            "#!/bin/sh\n"
+            f"export PYTHONPATH={shlex.quote(str(module_path))}\n"
+            f"exec {shlex.quote(sys.executable)} -m fm_action_kit \"$@\"\n"
+        )
+        cli.chmod(0o755)
+        action = load_catalog().get("duplicate")
+        source = self.root / "folder '%%f'"
+        source.mkdir()
+        (source / "sample.txt").write_text("fixture")
+        background = self.run_action(action, paths=[source], uris=[source.as_uri()], cwd=source)
+        self.assertEqual(background.returncode, 1, background.stderr)
+        self.assertIn(b"background or ambiguous invocation", background.stderr)
+        candidate = self.root / "folder '%%f'-copy1"
+        self.assertFalse(candidate.exists())
+        selected = self.run_action(action, paths=[source], uris=[source.as_uri()])
+        self.assertEqual(selected.returncode, 0, selected.stderr)
+        self.assertEqual((candidate / "sample.txt").read_text(), "fixture")
+        link = self.root / "parent-alias"
+        link.symlink_to(".", target_is_directory=True)
+        alias = self.run_action(action, paths=[link], uris=[link.as_uri()])
+        self.assertEqual(alias.returncode, 1)
+        self.assertIn(b"ambiguous invocation", alias.stderr)
+        self.assertFalse((self.root / "parent-alias-copy1").is_symlink())
+        dangling = self.root / "dangling"
+        dangling.symlink_to("not-present")
+        copied = self.run_action(action, paths=[dangling], uris=[dangling.as_uri()])
+        self.assertEqual(copied.returncode, 0, copied.stderr)
+        self.assertEqual(os.readlink(self.root / "dangling-copy1"), "not-present")
+        # Bypassing the native exact-one count must not drop extra paths.
+        multiple = self.run_action(
+            action, paths=[source, candidate], uris=[source.as_uri(), candidate.as_uri()]
+        )
+        self.assertEqual(multiple.returncode, 2)
+        self.assertFalse((self.root / "folder '%%f'-copy2").exists())
+        remote = self.run_action(action, paths=[source], uris=["sftp://example/folder"])
+        self.assertEqual(remote.returncode, 1)
+        self.assertIn(b"non-file URI refused", remote.stderr)
 
     def test_target_paths_and_prefixed_target_directory(self):
         match = [{"kind": "any", "count": {"min": 1}, "contexts": ["background", "selection"]}]
@@ -320,10 +363,10 @@ class ThunarCliTests(unittest.TestCase):
             code, stdout, stderr = self.invoke(output)
             self.assertEqual(code, 0)
             self.assertIn("Generated 1 file(s)", stdout)
-            self.assertIn("Included 10 action(s)", stdout)
-            self.assertIn("Skipped: duplicate, follow-symlink", stderr)
+            self.assertIn("Included 11 action(s)", stdout)
+            self.assertIn("Skipped: follow-symlink", stderr)
             original = (output / "uca.xml").read_bytes()
-            self.assertEqual(len(ET.fromstring(original)), 11)
+            self.assertEqual(len(ET.fromstring(original)), 12)
             code, _, stderr = self.invoke(output, "--action", "meld")
             self.assertEqual(code, 1)
             self.assertIn("Refusing to overwrite", stderr)
@@ -337,7 +380,7 @@ class ThunarCliTests(unittest.TestCase):
             )
             self.assertEqual(code, 0, stderr)
             self.assertEqual(len(ET.parse(output / "uca.xml").getroot()), 2)
-            for args in (("--strict",), ("--action", "meld", "--action", "duplicate")):
+            for args in (("--strict",), ("--action", "meld", "--action", "follow-symlink")):
                 unsupported = Path(tmp) / "unsupported"
                 self.assertEqual(self.invoke(unsupported, *args)[0], 1)
                 self.assertFalse(unsupported.exists())

@@ -11,8 +11,9 @@ requirements and the supplied PCManFM-Qt action collection, the Thunar
 - Five terminal launchers use structured arguments rather than the original
   common shell wrapper.
 - Disk Usage launches Filelight and uses a corresponding icon.
-- Duplicate and Follow Symbolic Links are declarative, planned helper calls,
-  not implementations of the supplied shell scripts.
+- Duplicate is implemented independently in Python in Phase 3.1, retaining
+  the documented numbered naming convention and link-object behavior. Follow
+  Symbolic Links remains a declarative, planned helper call.
 
 The original scripts and legacy desktop entry source files are not
 redistributed. References supplied in comments include the PCManFM-Qt
@@ -25,5 +26,6 @@ holder; confirm ownership and attribution before publishing externally.
 
 Image append, desktop wallpaper, the default terminal launcher, and
 privileged actions are not yet included in the initial catalog. Phase 2.2.1
-generates ten direct-command actions for PCManFM-Qt; the two planned
-helpers still have no runtime implementation.
+generates ten direct-command actions for PCManFM-Qt; Phase 3.1 adds the
+Duplicate runtime while keeping the unrestricted bundled definition skipped
+for that backend.

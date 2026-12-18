@@ -11,10 +11,11 @@ manual smoke test on the intended installation.
 fm-action-kit generate --backend thunar --output ./generated/thunar
 ```
 
-This writes one `uca.xml` file with ten logical actions (eleven entries).
-Meld has two disjoint entries, while Duplicate and Follow Symbolic Links
-are skipped. The output is deterministic and refuses to overwrite any
-existing destination. The catalog YAML and PCManFM-Qt backend are unchanged.
+This writes one `uca.xml` file with eleven logical actions (twelve entries).
+Meld has two disjoint entries; Duplicate uses a guarded runtime helper and
+Follow Symbolic Links is skipped. The output is deterministic and refuses to overwrite any
+existing destination. The existing catalog YAML is unchanged; the registered helper is also
+renderable for compatible custom PCManFM-Qt definitions.
 
 For just the editors:
 
@@ -55,8 +56,8 @@ Thunar's interface.
 
 The following are intentionally unsupported: remote scheme lists,
 arbitrary exact or wildcard MIME predicates, link-object-only matching,
-the current containing directory reference, unobservable selection-only
-directory/background-only restrictions, overlapping alternatives, and
+the current containing directory reference, selection-only directory
+restrictions for direct commands, background-only restrictions, overlapping alternatives, and
 patterns whose semantics cannot be preserved (semicolon, surrounding ASCII
 whitespace, negation or bracket glob syntax). Link-to-directory
 classification follows Thunar's reported MIME category.
@@ -77,13 +78,18 @@ command therefore:
    native placeholders are left unquoted because libxfce4util quotes each
    substituted argument itself.
 
-The guards are embedded in UCA XML, requiring no installed project runtime.
+The general scheme and executable guards are embedded in UCA XML. The
+Duplicate action additionally calls the installed `fm-action-kit` dispatcher
+and verifies that Thunar launched it from the selected item's parent rather
+than from the folder background. Ambiguous aliases to the current directory
+are refused. See [Runtime helpers](runtime-helpers.md) for the context
+contract and limitations. The other direct actions require no installed
+project runtime.
 They only prevent execution, not menu visibility. An unavailable dependency
 can therefore leave a visible action that fails on click. Failures produce
 a diagnostic on standard error and a nonzero exit status (127 for missing
 executables); a graphical error notification is not guaranteed. Checks
-are advisory with respect to concurrent filesystem/PATH changes. No
-privilege escalation or destructive helpers are introduced.
+are advisory with respect to concurrent filesystem/PATH changes. No privilege escalation is introduced.
 
 Thunar expands deprecated field codes first, then uses libxfce4util's
 desktop-field-code expansion and invokes the Bourne shell. This adapter
@@ -118,6 +124,9 @@ Suggested checks:
   do not.
 - File paths containing spaces, apostrophes, Unicode and percent characters
   are passed as distinct arguments.
+- Duplicate a single file, directory and dangling symbolic link. A folder
+  background click must be refused even if Duplicate is visible, and a
+  multi-item selection must not show Duplicate.
 - An unavailable executable: the menu may still show an action but clicking
   it must not launch anything. Remote items without paths are filtered by
   Thunar; a non-file URI with an available path must be refused at launch.

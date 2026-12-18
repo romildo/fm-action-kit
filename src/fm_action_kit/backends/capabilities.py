@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from ..model import Action, Command, Context, Kind, RefArgument, Reference, SelectionCount
+from ..runtime import execution_dependencies, helper_transport_refs
 
 
 class Compatibility(StrEnum):
@@ -198,9 +199,10 @@ def required_features(action: Action) -> tuple[Requirement, ...]:
         if clause.patterns:
             require(Feature.FILENAME_PATTERNS, f"{path}/patterns")
 
-    if action.executables:
+    dependencies = execution_dependencies(action)
+    if dependencies:
         require(
-            Feature.SINGLE_DEPENDENCY if len(action.executables) == 1
+            Feature.SINGLE_DEPENDENCY if len(dependencies) == 1
             else Feature.MULTIPLE_DEPENDENCIES,
             "/requires/executables",
         )
@@ -211,6 +213,8 @@ def required_features(action: Action) -> tuple[Requirement, ...]:
         arg_path, offset = "/run/argv", 1
     else:
         require(Feature.HELPER_COMMAND, "/run/helper")
+        for reference in helper_transport_refs(run):
+            require(_REFERENCE_FEATURE[reference], "/run/args")
         arg_path, offset = "/run/args", 0
 
     for index, argument in enumerate(run.args, offset):

@@ -8,8 +8,9 @@ from itertools import combinations
 from xml.etree import ElementTree as ET
 
 from ..model import Action, Command, Kind, LocalizedText, MatchClause, RefArgument, Reference
+from ..runtime import HelperDefinitionError, compile_helper, execution_dependencies
 from .base import Artifact, Backend, BackendError
-from .capabilities import BackendCapabilities, Compatibility, Feature
+from .capabilities import BackendCapabilities, Compatibility, Feature, required_features
 from .diagnostics import Diagnostic, DiagnosticCode
 
 _MAX_COUNT = 2**31 - 1
@@ -41,6 +42,7 @@ _NATIVE = frozenset({
     Feature.KIND_ANY,
     Feature.FILENAME_PATTERNS,
     Feature.DIRECT_COMMAND,
+    Feature.HELPER_COMMAND,
     Feature.LITERAL_ARGUMENTS,
     Feature.SELECTION_PATH,
     Feature.SELECTION_PATHS,
@@ -55,6 +57,7 @@ _NATIVE = frozenset({
     Feature.ICON,
 })
 _GUARDED = frozenset({
+    Feature.SELECTION_ONLY,
     Feature.LOCAL_SCHEME,
     Feature.SINGLE_DEPENDENCY,
     Feature.MULTIPLE_DEPENDENCIES,
@@ -95,14 +98,19 @@ _LOCAL_GUARD = (
 )
 
 
+def _needs_selection_guard(action: Action) -> bool:
+    return any(r.feature is Feature.SELECTION_ONLY for r in required_features(action))
+
+
 def _command(action: Action) -> str:
     run = action.run
     if not isinstance(run, Command):
-        raise BackendError("Runtime helper execution has not been implemented")
+        run = compile_helper(action, selection_parent_cwd=_needs_selection_guard(action))
     parts = [_LOCAL_GUARD]
-    if action.executables:
+    dependencies = execution_dependencies(action)
+    if dependencies:
         parts.append(_HAS_EXEC)
-        for executable in action.executables:
+        for executable in dependencies:
             message = _shell_arg(f"fm-action-kit: required executable unavailable: {executable}")
             parts.append(
                 f"fmak_has_exec {_shell_arg(executable)} || "
@@ -163,6 +171,19 @@ class ThunarBackend(Backend):
         )
 
     def additional_diagnostics(self, action: Action) -> Iterable[Diagnostic]:
+        # Only the registered Duplicate helper actually implements the CWD
+        # guard; a generic command never receives an unguarded selection-only
+        # capability simply because the adapter supports this helper.
+        if isinstance(action.run, Command) and _needs_selection_guard(action):
+            yield _constraint(
+                "/match", "Selection-only CWD guard is implemented only for Duplicate",
+                Feature.SELECTION_ONLY,
+            )
+        elif not isinstance(action.run, Command):
+            try:
+                compile_helper(action, selection_parent_cwd=_needs_selection_guard(action))
+            except HelperDefinitionError as exc:
+                yield _constraint("/run/helper", str(exc), Feature.HELPER_COMMAND)
         if isinstance(action.run, Command) and action.run.executable.startswith("-"):
             yield _constraint(
                 "/run/argv/0", "A command starting with '-' is ambiguous to POSIX exec",

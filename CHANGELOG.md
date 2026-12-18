@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.0.dev5] — Phase 3.1
+
+- Implement the allowlisted Duplicate runtime helper and `run-helper` CLI
+  with independent registered-helper signatures and implicit dispatcher
+  dependency checks.
+- Copy files, directories and literal symlinks into a private sibling staging
+  directory; publish a complete numbered copy with Linux
+  `renameat2(RENAME_NOREPLACE)`, retrying collisions without overwrites.
+- Preserve ordinary modes and timestamps; reject special files, detected
+  source mutations and filesystems without safe atomic publication.
+- Enable Duplicate in Thunar using its selection working-directory contract
+  and a defensive runtime guard. Do not enable the unrestricted bundled
+  action in PCManFM-Qt; a file-only custom variant is supported.
+- Test actual helper execution via UCA field expansion, collision races,
+  metadata, symlinks, cleanup, and installed-wheel execution.
+
+Thunar generates eleven logical actions (twelve UCA entries); PCManFM-Qt
+continues to generate ten. Follow Symbolic Links and installation remain
+planned.
+
 ## [0.1.0.dev4] — Phase 2.3
 
 - Add Thunar 4.20.6 UCA XML generation with deterministic unique IDs,

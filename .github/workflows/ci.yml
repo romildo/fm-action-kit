@@ -36,4 +36,12 @@ jobs:
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend pcmanfm-qt --output /tmp/fm-action-kit-wheel-output
           test "$(find /tmp/fm-action-kit-wheel-output -maxdepth 1 -type f -name '*.desktop' | wc -l)" -eq 10
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend thunar --output /tmp/fm-action-kit-wheel-thunar
-          /tmp/fm-action-kit-wheel-test/bin/python -c 'from xml.etree import ElementTree as ET; assert len(ET.parse("/tmp/fm-action-kit-wheel-thunar/uca.xml").getroot().findall("action")) == 11'
+          /tmp/fm-action-kit-wheel-test/bin/python -c 'from xml.etree import ElementTree as ET; assert len(ET.parse("/tmp/fm-action-kit-wheel-thunar/uca.xml").getroot().findall("action")) == 12'
+          mkdir /tmp/fm-action-kit-helper-smoke
+          cd /tmp/fm-action-kit-helper-smoke
+          printf 'fixture' > 'test file.txt'
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate -- 'test file.txt'
+          cmp 'test file.txt' 'test file-copy1.txt'
+          ln -s missing dangling
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate -- dangling
+          test "$(readlink dangling-copy1)" = missing
