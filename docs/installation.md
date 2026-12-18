@@ -71,6 +71,51 @@ actions owned by this kit for the selected backend. A missing entry is
 untracked without deletion. An empty ownership manifest is retained; no
 configuration directories are recursively removed.
 
+### Resolve locally modified actions
+
+If a user or the file manager's action editor changes a managed entry,
+ordinary installation, update and uninstall refuse to overwrite it.
+For Thunar this applies to individual tracked XML entries, not the whole
+UCA document; one edited profile can block an operation on the logical
+action. Choose explicitly how to resolve the conflict:
+
+```sh
+# Preview replacing local edits with the catalog definition.
+fm-action-kit update --backend thunar --action meld --force --dry-run
+fm-action-kit update --backend thunar --action meld --force
+
+# Preview removing edited and unedited profiles of the managed action.
+fm-action-kit uninstall --backend thunar --action meld --force --dry-run
+fm-action-kit uninstall --backend thunar --action meld --force
+
+# Alternatively, keep local configuration and relinquish ownership.
+fm-action-kit unmanage --backend thunar --action meld --dry-run
+fm-action-kit unmanage --backend thunar --action meld
+```
+
+- `update --force` requires an explicit, repeatable `--action` selection.
+  It replaces or repairs the chosen logical actions using the supplied
+  catalog, including all applicable native profiles. Unavailable
+  dependencies and incompatible definitions still fail unless otherwise
+  permitted by the ordinary update rules.
+- `uninstall --force` requires `--action` or explicit `--all` and
+  removes only already managed native entries, even those locally edited.
+- Both force operations report the modified native IDs in the plan and
+  back up the exact previous contents before writing. Force overrides
+  **only** a checksum mismatch for an already tracked entry; it never
+  adopts a collision, bypasses symlink or read-only checks, ignores
+  invalid XML or manifests, or overrides an interrupted transaction.
+  Force is not available for `install` or `recover`.
+- `unmanage` accepts repeatable `--action` or explicit `--all`.
+  It removes the ownership entries only, leaving native configuration
+  exactly as it was, even if missing or not readable. It needs no catalog
+  or executables. Only the old manifest is backed up because no action
+  file is written. Reinstalling an action with the same native ID will
+  be refused if the now-unmanaged entry still exists; move or remove it
+  explicitly through the file manager after backing it up.
+- A preview makes no changes and creates no backups. Keep the file manager
+  closed during configuration changes to avoid concurrent writes.
+
 ## Locations and ownership
 
 | Backend | Location |
@@ -102,12 +147,12 @@ PCManFM-Qt checks exact desktop-file bytes; Thunar checks each managed
 XML entry semantically (ignoring indentation between child elements and
 attribute order). Ownership is never inferred from a file's name or a
 Thunar unique ID. Even an identical unmanaged entry is a collision. There
-is no automatic adoption or force option: if a previously manually
-installed action collides, move it aside or remove it through the file
-manager UI after backing it up, then install with the kit. If a managed
-entry is edited independently, update/uninstall refuse to overwrite it.
-Restore its previously installed content (from your own backup or the
-appropriate generated version) before modifying it with the kit.
+is no automatic adoption: if a previously manually installed or unmanaged
+action collides, move it aside or remove it through the file manager UI
+after backing it up, then install with the kit. If a managed entry is
+edited independently, ordinary update/uninstall refuse to overwrite it;
+choose one of the conflict-resolution operations above, or restore its
+previously installed content before using ordinary update/uninstall.
 
 For Thunar, new entries are appended, existing managed entries are
 replaced in place, and entries no longer present in a managed definition

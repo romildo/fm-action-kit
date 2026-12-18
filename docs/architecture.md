@@ -122,7 +122,8 @@ limitations, source references and smoke tests.
 ## Phase 4: install and manage (implemented)
 
 Selective installs, dependency checks, stable IDs, dry-run previews, ownership
-tracking, safe backups and uninstall. Respect XDG paths and preserve unmanaged
+tracking, safe backups, uninstall and explicit conflict resolution (force
+or relinquish ownership). Respect XDG paths and preserve unmanaged
 entries. For PCManFM-Qt, generate individual files. For Thunar, merge entries
 without replacing unmanaged actions. Detect read-only configurations.
 Keep generation independent of installation to support NixOS/Home Manager.

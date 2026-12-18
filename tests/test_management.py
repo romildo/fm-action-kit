@@ -379,6 +379,195 @@ class ManagementTests(unittest.TestCase):
         self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies")
         self.assertIn("fm-action-kit-meld--2", indexed(parse_document(path.read_bytes())))
 
+    def test_pc_forced_update_and_uninstall_preserve_backups(self):
+        loc = locations("pcmanfm-qt")
+        self.install("pcmanfm-qt", "meld", "vscode-diff")
+        file = loc.target / "fm-action-kit-meld.desktop"
+        original = file.read_bytes()
+        edited = original + b"# local edit\n"
+        file.write_bytes(edited)
+        manifest = loc.manifest.read_bytes()
+        backups = set((loc.state / "backups").iterdir())
+        args = ("update", "--backend", loc.backend, "--action", "meld",
+                "--allow-missing-dependencies", "--force")
+        self.invoke("update", "--backend", loc.backend, "--force", expected=1)
+        out, _ = self.invoke(*args, "--dry-run")
+        self.assertIn("Force: locally modified managed entry fm-action-kit-meld.desktop", out)
+        self.assertEqual(file.read_bytes(), edited)
+        self.assertEqual(loc.manifest.read_bytes(), manifest)
+        self.assertEqual(set((loc.state / "backups").iterdir()), backups)
+        self.invoke(*args)
+        self.assertEqual(file.read_bytes(), original)
+        backup, = set((loc.state / "backups").iterdir()) - backups
+        self.assertEqual((backup / "0.before").read_bytes(), edited)
+        out, _ = self.invoke("status", "--backend", loc.backend)
+        self.assertIn("meld\tinstalled", out)
+        file.write_bytes(edited)
+        args = ("uninstall", "--backend", loc.backend, "--action", "meld", "--force")
+        self.invoke(*args, "--dry-run")
+        self.assertEqual(file.read_bytes(), edited)
+        self.invoke(*args)
+        self.assertFalse(file.exists())
+        self.assertTrue((loc.target / "fm-action-kit-vscode-diff.desktop").exists())
+
+    def test_forced_update_does_not_bypass_dependencies_or_ownership(self):
+        self.install()
+        loc = locations("pcmanfm-qt")
+        file = loc.target / "fm-action-kit-meld.desktop"
+        file.write_bytes(b"local edit")
+        args = ("update", "--backend", loc.backend, "--action", "meld", "--force")
+        with patch("fm_action_kit.management.cli.shutil.which", return_value=None):
+            self.invoke(*args, expected=1)
+        self.assertEqual(file.read_bytes(), b"local edit")
+        self.invoke("update", "--backend", loc.backend, "--action", "vscode-diff",
+                    "--allow-missing-dependencies", "--force", expected=1)
+        self.invoke("uninstall", "--backend", loc.backend, "--action", "vscode-diff",
+                    "--force", expected=1)
+
+    def test_force_refuses_readonly_and_symlinked_managed_files(self):
+        loc = locations("pcmanfm-qt")
+        self.install()
+        file = loc.target / "fm-action-kit-meld.desktop"
+        file.write_bytes(b"local edit")
+        file.chmod(0o444)
+        update = ("update", "--backend", loc.backend, "--action", "meld",
+                  "--allow-missing-dependencies", "--force")
+        uninstall = ("uninstall", "--backend", loc.backend, "--all", "--force")
+        for args in (update, uninstall):
+            self.invoke(*args, expected=1)
+        self.assertEqual(file.read_bytes(), b"local edit")
+        file.unlink()
+        outside = self.root / "outside"
+        outside.write_text("original")
+        file.symlink_to(outside)
+        for args in (update, uninstall):
+            self.invoke(*args, expected=1)
+        self.assertTrue(file.is_symlink())
+        self.assertEqual(outside.read_text(), "original")
+
+    def test_thunar_force_resolves_both_profiles_without_touching_others(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld", "open-in-emacs")
+        original = path.read_bytes()
+        # Both profiles changed, as happens after manual GUI edits.
+        edited = original
+        for suffix in ("--1", "--2"):
+            key = f"fm-action-kit-meld{suffix}".encode()
+            edited = edited.replace(b"<unique-id>" + key + b"</unique-id>",
+                                    b"<local-edit/>" + b"<unique-id>" + key + b"</unique-id>")
+        path.write_bytes(edited)
+        self.assertNotEqual(original, edited)
+        backups = set((loc.state / "backups").iterdir())
+        args = ("update", "--backend", loc.backend, "--action", "meld",
+                "--allow-missing-dependencies", "--force")
+        out, _ = self.invoke(*args, "--dry-run")
+        self.assertIn("Force: locally modified managed entry fm-action-kit-meld--1", out)
+        self.assertIn("Force: locally modified managed entry fm-action-kit-meld--2", out)
+        self.assertEqual(path.read_bytes(), edited)
+        self.invoke(*args)
+        self.assertNotIn(b"<local-edit/>", path.read_bytes())
+        backup, = set((loc.state / "backups").iterdir()) - backups
+        self.assertEqual((backup / "0.before").read_bytes(), edited)
+        self.assertEqual(path.read_bytes(), original)
+        path.write_bytes(edited)
+        self.invoke("uninstall", "--backend", loc.backend, "--action", "meld", "--force")
+        self.assertEqual(set(indexed(parse_document(path.read_bytes()))), {
+            "mine", "fm-action-kit-open-in-emacs",
+        })
+        self.assertIn(b"<!-- retained -->", path.read_bytes())
+        self.assertEqual(set(load_ownership(loc).actions), {"open-in-emacs"})
+
+    def test_forced_profile_change_never_adopts_unmanaged_native_id(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld")
+        data = path.read_bytes().replace(
+            b"</actions>",
+            b"<action><unique-id>fm-action-kit-meld</unique-id></action></actions>",
+        )
+        path.write_bytes(data)
+        manifest = loc.manifest.read_bytes()
+        meld = load_catalog().get("meld")
+        result = ThunarBackend().generate([replace(meld, match=meld.match[:1])])
+        with self.assertRaisesRegex(ManagementError, "Unmanaged action already exists"):
+            plan(loc, load_ownership(loc), result=result, force=True)
+        self.assertEqual(path.read_bytes(), data)
+        self.assertEqual(loc.manifest.read_bytes(), manifest)
+        path.write_bytes(b"<actions><broken>")
+        self.invoke("uninstall", "--backend", loc.backend, "--all", "--force", expected=1)
+        self.assertEqual(path.read_bytes(), b"<actions><broken>")
+
+    def test_pc_unmanage_leaves_edited_file_and_prevents_readoption(self):
+        loc = locations("pcmanfm-qt")
+        self.install()
+        file = loc.target / "fm-action-kit-meld.desktop"
+        file.write_bytes(b"local edit")
+        file.chmod(0o444)
+        manifest = loc.manifest.read_bytes()
+        backups = set((loc.state / "backups").iterdir())
+        args = ("unmanage", "--backend", loc.backend, "--action", "meld")
+        out, _ = self.invoke(*args, "--dry-run")
+        self.assertIn("Unmanage: meld (keep configuration unchanged)", out)
+        self.assertNotIn(str(file), out)
+        self.assertEqual(loc.manifest.read_bytes(), manifest)
+        self.assertEqual(set((loc.state / "backups").iterdir()), backups)
+        self.invoke(*args)
+        self.assertEqual(file.read_bytes(), b"local edit")
+        self.assertEqual(file.stat().st_mode & 0o777, 0o444)
+        backup, = set((loc.state / "backups").iterdir()) - backups
+        self.assertEqual((backup / "0.before").read_bytes(), manifest)
+        self.assertEqual(load_ownership(loc).actions, {})
+        self.install(expected=1)
+        self.invoke(*args, expected=1)
+        self.invoke("uninstall", "--backend", loc.backend, "--all", "--force")
+        self.assertTrue(file.exists())
+
+    def test_thunar_unmanage_preserves_exact_xml_and_other_records(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld", "open-in-emacs")
+        data = path.read_bytes().replace(b"<unique-id>fm-action-kit-meld--2</unique-id>",
+                                         b"<extra/><unique-id>fm-action-kit-meld--2</unique-id>")
+        path.write_bytes(data)
+        self.invoke("unmanage", "--backend", loc.backend, "--action", "meld", "--dry-run")
+        self.assertEqual(path.read_bytes(), data)
+        self.invoke("unmanage", "--backend", loc.backend, "--action", "meld")
+        self.assertEqual(path.read_bytes(), data)
+        self.assertEqual(set(load_ownership(loc).actions), {"open-in-emacs"})
+        self.install("thunar", "meld", expected=1)
+        self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies")
+        self.assertEqual(path.read_bytes(), data)
+        self.invoke("unmanage", "--backend", loc.backend, "--all")
+        self.assertEqual(path.read_bytes(), data)
+        self.assertEqual(load_ownership(loc).actions, {})
+
+    def test_unmanage_can_release_missing_or_unreadable_configuration(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld", "open-in-emacs")
+        invalid = b"<broken configuration"
+        path.write_bytes(invalid)
+        self.invoke("unmanage", "--backend", loc.backend, "--action", "meld")
+        self.assertEqual(path.read_bytes(), invalid)
+        path.unlink()
+        self.invoke("unmanage", "--backend", loc.backend, "--all")
+        self.assertFalse(path.exists())
+        self.assertEqual(load_ownership(loc).actions, {})
+
+    def test_forced_uninstall_rollback_restores_local_edit(self):
+        loc = locations("pcmanfm-qt")
+        self.install()
+        file = loc.target / "fm-action-kit-meld.desktop"
+        file.write_bytes(b"keep this local edit")
+        def fail_manifest(path, before, after):
+            if path == loc.manifest:
+                raise OSError("simulated write failure")
+            write_change(path, before, after)
+
+        with patch("fm_action_kit.management.transaction.write_change", side_effect=fail_manifest):
+            _, err = self.invoke("uninstall", "--backend", loc.backend, "--all", "--force",
+                                 expected=1)
+        self.assertIn("rolled back", err)
+        self.assertEqual(file.read_bytes(), b"keep this local edit")
+        self.assertEqual(set(load_ownership(loc).actions), {"meld"})
+
     def test_transaction_rolls_back_and_retains_backup(self):
         loc = locations("pcmanfm-qt")
         file = loc.target / "fm-action-kit-meld.desktop"

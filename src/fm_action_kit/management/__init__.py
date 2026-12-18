@@ -138,16 +138,24 @@ class Plan:
             check_writable(path, change.before)
 
 
-def _verify(key: str, tracked: dict, digest: str | None) -> None:
+def _verify(key: str, tracked: dict, digest: str | None, *, force: bool) -> bool:
+    """Return whether an explicitly authorized, tracked entry has drifted."""
     if digest is None:
-        return
+        return False
     if key not in tracked:
         raise ManagementError(f"Unmanaged action already exists: {key}; not adopting it")
     if tracked[key] != digest:
-        raise ManagementError(f"Managed action was locally modified: {key}; not overwriting it")
+        if not force:
+            raise ManagementError(
+                f"Managed action was locally modified: {key}; not overwriting it. "
+                "Use update/uninstall with an explicit selection and --force, "
+                "or unmanage to keep local changes."
+            )
+        return True
+    return False
 
 
-def _desktop_plan(loc, ownership, desired, remove):
+def _desktop_plan(loc, ownership, desired, remove, *, force):
     changes = []
     records = {}
     messages = []
@@ -155,7 +163,9 @@ def _desktop_plan(loc, ownership, desired, remove):
         old = ownership.actions.get(action_id, {})
         key = _desktop(action_id)
         before = read_snapshot(loc.target / key)
-        _verify(key, old, sha(before.data) if before else None)
+        modified = _verify(key, old, sha(before.data) if before else None, force=force)
+        if modified:
+            messages.append(f"Force: locally modified managed entry {key}")
         if action_id in remove:
             after = None
             records[action_id] = {}
@@ -165,7 +175,8 @@ def _desktop_plan(loc, ownership, desired, remove):
             records[action_id] = {key: sha(data)}
         if before != after:
             changes.append(Change(key, before, after))
-        messages.append(_message(action_id, old, action_id in remove, before != after))
+        messages.append(_message(action_id, old, action_id in remove,
+                                 before != after or old != records[action_id]))
     return changes, records, messages
 
 
@@ -181,7 +192,7 @@ def _message(action_id, old, removing, changed):
     return f"{verb}: {action_id}"
 
 
-def _uca_plan(loc, ownership, desired, remove):
+def _uca_plan(loc, ownership, desired, remove, *, force):
     before = read_snapshot(loc.target / "uca.xml")
     doc = parse_document(before.data if before else b"<actions/>")
     existing = indexed(doc)
@@ -193,9 +204,10 @@ def _uca_plan(loc, ownership, desired, remove):
         new = desired.get(action_id, {})
         hashes = {key: entry_hash(node) for key, node in new.items()}
         actual = {}
-        for key in set(old) | set(new):
+        for key in sorted(set(old) | set(new)):
             digest = entry_hash(existing[key]) if key in existing else None
-            _verify(key, old, digest)
+            if _verify(key, old, digest, force=force):
+                messages.append(f"Force: locally modified managed entry {key}")
             if digest is not None:
                 actual[key] = digest
         entry_changed = actual != hashes
@@ -203,7 +215,8 @@ def _uca_plan(loc, ownership, desired, remove):
         records[action_id] = hashes
         old_all.update(old)
         new_all.update(new)
-        messages.append(_message(action_id, old, action_id in remove, entry_changed))
+        messages.append(_message(action_id, old, action_id in remove,
+                                 entry_changed or old != hashes))
     if not changed:
         return [], records, messages
     merge(doc, existing, old_all, new_all)
@@ -211,31 +224,53 @@ def _uca_plan(loc, ownership, desired, remove):
     return [Change("uca.xml", before, after)], records, messages
 
 
+def _manifest_change(loc: Locations, ownership: Ownership, updated: dict) -> list[Change]:
+    if updated == ownership.actions:
+        return []
+    manifest = Snapshot(json_bytes({
+        "version": 1, "backend": loc.backend, "target": str(loc.target), "actions": updated,
+    }), 0o600)
+    return [Change(MANIFEST, ownership.snapshot, manifest)]
+
+
+def _require_managed(ownership: Ownership, ids: set[str]) -> None:
+    if not ids <= ownership.actions.keys():
+        raise ManagementError(f"Not managed: {', '.join(sorted(ids - ownership.actions.keys()))}")
+
+
+def plan_unmanage(loc: Locations, ownership: Ownership, ids: tuple[str, ...]) -> Plan:
+    """Relinquish ownership only, without reading or altering native entries."""
+    selected = set(ids)
+    _require_managed(ownership, selected)
+    updated = {key: value for key, value in ownership.actions.items() if key not in selected}
+    result = Plan(tuple(_manifest_change(loc, ownership, updated)),
+                  tuple(f"Unmanage: {key} (keep configuration unchanged)" for key in sorted(selected)))
+    result.preflight(loc)
+    return result
+
+
 def plan(loc: Locations, ownership: Ownership, *, result: GenerationResult | None = None,
-         remove: tuple[str, ...] = ()) -> Plan:
+         remove: tuple[str, ...] = (), force: bool = False) -> Plan:
     if result is not None and result.backend_id != loc.backend:
         raise ManagementError("Generation backend does not match installation")
     desired = _rendered(result) if result is not None else {}
     removal = set(remove)
-    if not removal <= ownership.actions.keys():
-        raise ManagementError(f"Not managed: {', '.join(sorted(removal - ownership.actions.keys()))}")
+    _require_managed(ownership, removal)
+    if force:
+        _require_managed(ownership, set(desired))
     if removal & desired.keys():
         raise ManagementError("Cannot install and remove the same action")
     if not desired and not removal:
         return Plan((), ())
     planner = _desktop_plan if loc.backend == "pcmanfm-qt" else _uca_plan
-    changes, records, messages = planner(loc, ownership, desired, removal)
+    changes, records, messages = planner(loc, ownership, desired, removal, force=force)
     updated = dict(ownership.actions)
     for action_id, record in records.items():
         if record:
             updated[action_id] = record
         else:
             updated.pop(action_id)
-    if updated != ownership.actions:
-        manifest = Snapshot(json_bytes({
-            "version": 1, "backend": loc.backend, "target": str(loc.target), "actions": updated,
-        }), 0o600)
-        changes.append(Change(MANIFEST, ownership.snapshot, manifest))
+    changes.extend(_manifest_change(loc, ownership, updated))
     result_plan = Plan(tuple(changes), tuple(messages))
     result_plan.preflight(loc)
     return result_plan
