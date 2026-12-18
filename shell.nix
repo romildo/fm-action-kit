@@ -1,0 +1,28 @@
+{ pkgs ? import <nixpkgs> { } }:
+
+let
+  python = pkgs.python3.withPackages (ps: with ps; [
+    pyyaml
+    jsonschema
+    pytest
+    hatchling
+    build
+  ]);
+
+  cli = pkgs.writeShellScriptBin "fm-action-kit" ''
+    exec ${python}/bin/python -m fm_action_kit "$@"
+  '';
+in
+pkgs.mkShell {
+  name = "fm-action-kit-dev";
+
+  packages = [
+    python
+    cli
+    pkgs.ruff
+    pkgs.git
+  ];
+
+  # Import the live checkout rather than a copy in the Nix store.
+  PYTHONPATH = toString ./src;
+}

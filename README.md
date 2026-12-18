@@ -50,6 +50,33 @@ and [catalog provenance](docs/provenance.md).
 
 ## Development
 
+### NixOS development
+
+From the repository root, start a development shell using your configured
+Nixpkgs:
+
+```sh
+nix-shell
+```
+
+The shell provides Python with the project's runtime and development
+dependencies, Ruff, Git, and an `fm-action-kit` command that runs the
+working tree directly. No virtual environment or pip installation is needed.
+
+```sh
+fm-action-kit validate
+fm-action-kit list --locale pt_BR
+python -m pytest
+ruff check .
+python -m build --no-isolation
+```
+
+Use `--no-isolation` to build with the Hatchling dependency already
+provided by Nix rather than fetching Python build dependencies from PyPI.
+The development shell uses your configured `<nixpkgs>`; it is not pinned.
+
+### Other Linux distributions
+
 ```sh
 python -m pytest
 ruff check .
