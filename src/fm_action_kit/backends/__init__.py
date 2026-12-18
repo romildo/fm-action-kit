@@ -4,7 +4,13 @@ Concrete file-manager adapters are added in later stages.
 """
 
 from .base import Artifact, Backend, BackendError, GenerationResult
-from .capabilities import BackendCapabilities, Compatibility, Feature, Requirement, required_features
+from .capabilities import (
+    BackendCapabilities,
+    Compatibility,
+    Feature,
+    Requirement,
+    required_features,
+)
 from .diagnostics import Assessment, Diagnostic, DiagnosticCode, assess_action
 
 __all__ = [
