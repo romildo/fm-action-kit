@@ -10,11 +10,23 @@ import shutil
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from itertools import count
 
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 _STAGE_PREFIX = ".fm-action-kit-"
 _RENAME_NOREPLACE = 1
+
+NAMING_STRATEGIES = ("timestamp", "numbered")
+DEFAULT_NAMING = "timestamp"
+# Recognize conventional compressed tar/cpio archive extensions, not
+# arbitrary dotted filename components. Compare case-insensitively but
+# preserve the source spelling in the resulting name.
+_COMPOUND_SUFFIXES = frozenset(
+    f".{archive}.{compression}"
+    for archive in ("tar", "cpio")
+    for compression in ("gz", "bz2", "xz", "zst", "z", "lz", "lzma", "lzo", "lz4")
+)
 
 
 class DuplicateError(ValueError):
@@ -172,13 +184,32 @@ def _check_selection(parent: int, name: str, info: os.stat_result) -> None:
         raise DuplicateError("Refused background or ambiguous invocation (item is current folder)")
 
 
-def duplicate(path: str | os.PathLike[str], *, selection_parent_cwd: bool = False) -> str:
+def _split_name(name: str, *, directory: bool) -> tuple[str, str]:
+    if directory:
+        return name, ""
+    # Do not consume the entire name as an extension (e.g. ".tar.gz").
+    for suffix in _COMPOUND_SUFFIXES:
+        if len(name) > len(suffix) and name.lower().endswith(suffix):
+            return name[:-len(suffix)], name[-len(suffix):]
+    return os.path.splitext(name)
+
+
+def _timestamp() -> str:
+    return datetime.now(UTC).astimezone().strftime("%Y-%m-%d.%H:%M:%S")
+
+
+def duplicate(
+    path: str | os.PathLike[str], *, naming: str = DEFAULT_NAMING,
+    selection_parent_cwd: bool = False,
+) -> str:
     """Copy one named file, directory or link; return the published sibling path.
 
     No source link is dereferenced for copying. All data is staged privately
-    before an atomic, non-replacing rename tries numbered destination names.
+    before an atomic, non-replacing rename tries unique destination names.
     The helper does not promise a snapshot of concurrent source mutations.
     """
+    if naming not in NAMING_STRATEGIES:
+        raise DuplicateError(f"Unsupported naming strategy: {naming!r}")
     source = os.fspath(path)
     if selection_parent_cwd and not os.path.isabs(source):
         raise DuplicateError("File-manager invocation requires an absolute path")
@@ -194,11 +225,18 @@ def duplicate(path: str | os.PathLike[str], *, selection_parent_cwd: bool = Fals
             raise DuplicateError(f"Unsupported filesystem object: {name!r}")
         if selection_parent_cwd:
             _check_selection(parent, name, info)
-        stem, suffix = (name, "") if stat.S_ISDIR(info.st_mode) else os.path.splitext(name)
+        stem, suffix = _split_name(name, directory=stat.S_ISDIR(info.st_mode))
+        # Capture local time once, before copying. A retry after the next
+        # second (or a clock change) still uses the original timestamp.
+        label = f"{stem}.{_timestamp()}" if naming == "timestamp" else f"{stem}-copy"
         with _staging(parent) as stage:
             _copy_object(parent, name, stage, "item", frozenset({_identity(os.fstat(stage))}), info)
             for number in count(1):
-                candidate = f"{stem}-copy{number}{suffix}"
+                if naming == "timestamp":
+                    discriminator = "" if number == 1 else f"-{number}"
+                else:
+                    discriminator = str(number)
+                candidate = f"{label}{discriminator}{suffix}"
                 try:
                     _rename_noreplace(stage, "item", parent, candidate)
                 except FileExistsError:

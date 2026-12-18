@@ -14,19 +14,42 @@ fm-action-kit run-helper duplicate -- "/path/to/report.tar.gz"
 The command prints the path of the created copy on success and exits zero.
 It reports an error on standard error and exits nonzero on failure. Supply
 exactly one path; use `--` before it to safely handle leading hyphens.
-For example:
+Timestamp naming is the default for both the CLI and generated file-manager
+actions. To explicitly choose numbered naming, run:
 
-| Source | First available numbered name |
-| --- | --- |
-| `report.tar.gz` | `report.tar-copy1.gz` |
-| `.bashrc` | `.bashrc-copy1` |
-| `project.v1/` (directory) | `project.v1-copy1/` |
-| `link.txt` (symbolic link) | `link-copy1.txt` |
+```sh
+fm-action-kit run-helper duplicate --naming numbered -- "/path/to/report.tar.gz"
+```
 
-For files and symbolic links the last suffix is preserved; directories use
-their complete name. Every occupied name is skipped, including a dangling
-symlink or an existing directory. Existing copies are never overwritten,
-merged, removed, or renamed. The original object is not renamed or deleted.
+Both naming modes preserve the ordinary last extension or a recognized
+compound archive extension. Some examples (using an illustrative local time):
+
+| Source | Default timestamp name | Optional numbered name |
+| --- | --- | --- |
+| `report.tar.gz` | `report.2026-12-18.11:30:45.tar.gz` | `report-copy1.tar.gz` |
+| `report.v2.pdf` | `report.v2.2026-12-18.11:30:45.pdf` | `report.v2-copy1.pdf` |
+| `.bash_history` | `.bash_history.2026-12-18.11:30:45` | `.bash_history-copy1` |
+| `project.v1/` (directory) | `project.v1.2026-12-18.11:30:45/` | `project.v1-copy1/` |
+| `link.txt` (symbolic link) | `link.2026-12-18.11:30:45.txt` | `link-copy1.txt` |
+
+The timestamp uses the invoking process's local time zone (including any
+`TZ` setting), in `YYYY-MM-DD.HH:MM:SS` format, equivalent to
+`date +%F.%T`. It is captured once before staging the copy. If the name
+already exists, try `-2`, `-3`, etc., before the extension, without
+changing the original timestamp. This also covers repeated local times
+during clock adjustments. Colons are valid Linux filename characters but
+are not accepted by every mounted filesystem or other operating systems;
+use `--naming numbered` where timestamp names are not supported.
+
+For files and symbolic links, recognized compound suffixes are
+`.tar.<compression>` and `.cpio.<compression>`, where compression is
+one of `gz`, `bz2`, `xz`, `zst`, `Z`, `lz`, `lzma`, `lzo`, or
+`lz4`. Recognition is case-insensitive and original case is preserved.
+Otherwise only the last suffix is preserved (unless the name is a
+single-component dotfile). Directories use their complete name. Every
+occupied name is skipped, including a dangling symlink or an existing
+directory. Existing copies are never overwritten, merged, removed, or
+renamed. The original object is not renamed or deleted.
 
 Regular file data, directory structure, ordinary permission bits and
 access/modification timestamps are copied. Symbolic links (including links
@@ -52,10 +75,10 @@ The complete copy is built in a private, randomly named
 `.fm-action-kit-*` sibling staging directory (mode 0700, subject to umask).
 File and directory opens use non-following, descriptor-relative operations.
 Detected changes to source object identities or metadata abort the copy.
-Once ready, the completed copy is renamed to its numbered destination using
+Once ready, the completed copy is renamed to its candidate destination using
 Linux [`renameat2(RENAME_NOREPLACE)`](https://man7.org/linux/man-pages/man2/rename.2.html).
 If a competing process claims that destination, the helper tries the next
-number with the same atomic operation. No initial existence check is used
+collision discriminator with the same atomic operation. No initial existence check is used
 as the authority for publication. Filesystems or C libraries without this
 operation fail safely; there is no replacing-rename fallback.
 
@@ -135,14 +158,18 @@ mkdir -p /tmp/fmak-duplicate-test
 cd /tmp/fmak-duplicate-test
 printf 'original\n' > 'sample file.tar.gz'
 fm-action-kit run-helper duplicate -- 'sample file.tar.gz'
-fm-action-kit run-helper duplicate -- 'sample file.tar.gz'
+fm-action-kit run-helper duplicate --naming numbered -- 'sample file.tar.gz'
+fm-action-kit run-helper duplicate --naming numbered -- 'sample file.tar.gz'
 ln -s missing dangling
 fm-action-kit run-helper duplicate -- dangling
 ls -l
 ```
 
-Expect `sample file.tar-copy1.gz`, `sample file.tar-copy2.gz` and
-`dangling-copy1 -> missing`, without changes to the original data.
+Expect a timestamped `sample file.YYYY-MM-DD.HH:MM:SS.tar.gz`,
+`sample file-copy1.tar.gz`, `sample file-copy2.tar.gz` and a timestamped
+dangling link pointing to `missing`, without changes to the original data.
+Repeated default copies in the same second get distinct names, for example
+`sample file.2026-12-18.11:30:45-2.tar.gz`.
 Repeat with a directory containing a file, nested directory and symlink.
 Create a FIFO with `mkfifo`; attempting to duplicate it must fail without
 publishing a copy. Verify concurrently invoked copies have distinct names.

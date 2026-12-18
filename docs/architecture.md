@@ -80,7 +80,8 @@ for source references, compatibility limitations and desktop smoke tests.
 - Copy regular files, directories and literal link objects to a private
   sibling staging directory, including dangling and cyclic symlinks.
   Reject special files anywhere in a tree and detected source changes.
-- Publish under numbered sibling names with Linux `renameat2` and
+- Publish under timestamped (default) or numbered sibling names, preserving
+  common compound archive extensions. Use Linux `renameat2` and
   `RENAME_NOREPLACE`, retrying existing destinations, including dangling
   links; refuse filesystems without atomic non-replacing rename.
 - Render the registered helper through existing argument serializers,

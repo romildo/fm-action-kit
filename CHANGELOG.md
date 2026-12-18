@@ -6,8 +6,11 @@
   with independent registered-helper signatures and implicit dispatcher
   dependency checks.
 - Copy files, directories and literal symlinks into a private sibling staging
-  directory; publish a complete numbered copy with Linux
+  directory; publish a complete copy with Linux
   `renameat2(RENAME_NOREPLACE)`, retrying collisions without overwrites.
+- Default to local-time timestamped names (`YYYY-MM-DD.HH:MM:SS`), retain
+  optional numbered naming, preserve common compound archive extensions,
+  and disambiguate same-second copies with `-2`, `-3`, etc.
 - Preserve ordinary modes and timestamps; reject special files, detected
   source mutations and filesystems without safe atomic publication.
 - Enable Duplicate in Thunar using its selection working-directory contract

@@ -78,12 +78,16 @@ do not replace an existing `uca.xml` with the generated file.
 
 ```sh
 fm-action-kit run-helper duplicate -- /path/to/report.tar.gz
-# Creates /path/to/report.tar-copy1.gz (or the next free number).
+# Example: /path/to/report.2026-12-18.11:30:45.tar.gz
+fm-action-kit run-helper duplicate --naming numbered -- /path/to/report.tar.gz
+# Creates /path/to/report-copy1.tar.gz (or the next free number).
 ```
 
 The helper copies one local regular file, directory or symbolic link.
 It preserves link text, including dangling links, and never replaces an
-existing destination. A private sibling staging directory and Linux's
+existing destination. Timestamp-based naming uses local time by default;
+numbered naming remains optional. Both preserve common compound archive
+extensions. A private sibling staging directory and Linux's
 atomic non-replacing rename prevent partial publication and collision
 overwrites. Unsupported objects and filesystems are refused. See
 [Runtime helpers](docs/runtime-helpers.md) for metadata policy, limitations,

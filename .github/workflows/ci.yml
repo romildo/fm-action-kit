@@ -40,8 +40,14 @@ jobs:
           mkdir /tmp/fm-action-kit-helper-smoke
           cd /tmp/fm-action-kit-helper-smoke
           printf 'fixture' > 'test file.txt'
-          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate -- 'test file.txt'
+          copy=$(/tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate -- 'test file.txt')
+          case "$copy" in
+            'test file.'????-??-??.??:??:??.txt) ;;
+            *) echo "Unexpected timestamped copy name: $copy" >&2; exit 1 ;;
+          esac
+          cmp 'test file.txt' "$copy"
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate --naming numbered -- 'test file.txt'
           cmp 'test file.txt' 'test file-copy1.txt'
           ln -s missing dangling
-          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate -- dangling
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate --naming numbered -- dangling
           test "$(readlink dangling-copy1)" = missing

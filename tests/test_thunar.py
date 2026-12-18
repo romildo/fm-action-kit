@@ -269,31 +269,38 @@ class ThunarShellTests(unittest.TestCase):
         background = self.run_action(action, paths=[source], uris=[source.as_uri()], cwd=source)
         self.assertEqual(background.returncode, 1, background.stderr)
         self.assertIn(b"background or ambiguous invocation", background.stderr)
-        candidate = self.root / "folder '%%f'-copy1"
-        self.assertFalse(candidate.exists())
+        self.assertEqual(list(self.root.glob(source.name + ".*")), [])
         selected = self.run_action(action, paths=[source], uris=[source.as_uri()])
         self.assertEqual(selected.returncode, 0, selected.stderr)
+        candidate = Path(os.fsdecode(selected.stdout).rstrip("\n"))
+        self.assertEqual(candidate.parent, self.root)
+        self.assertRegex(candidate.name, re.escape(source.name) + r"\.\d{4}-\d{2}-\d{2}\.\d{2}:\d{2}:\d{2}$")
         self.assertEqual((candidate / "sample.txt").read_text(), "fixture")
         link = self.root / "parent-alias"
         link.symlink_to(".", target_is_directory=True)
         alias = self.run_action(action, paths=[link], uris=[link.as_uri()])
         self.assertEqual(alias.returncode, 1)
         self.assertIn(b"ambiguous invocation", alias.stderr)
-        self.assertFalse((self.root / "parent-alias-copy1").is_symlink())
+        self.assertEqual(list(self.root.glob("parent-alias.*")), [])
         dangling = self.root / "dangling"
         dangling.symlink_to("not-present")
         copied = self.run_action(action, paths=[dangling], uris=[dangling.as_uri()])
         self.assertEqual(copied.returncode, 0, copied.stderr)
-        self.assertEqual(os.readlink(self.root / "dangling-copy1"), "not-present")
+        dangling_copy = Path(os.fsdecode(copied.stdout).rstrip("\n"))
+        self.assertEqual(dangling_copy.parent, self.root)
+        self.assertRegex(dangling_copy.name, r"^dangling\.\d{4}-\d{2}-\d{2}\.\d{2}:\d{2}:\d{2}$")
+        self.assertEqual(os.readlink(dangling_copy), "not-present")
         # Bypassing the native exact-one count must not drop extra paths.
+        before = set(self.root.iterdir())
         multiple = self.run_action(
             action, paths=[source, candidate], uris=[source.as_uri(), candidate.as_uri()]
         )
         self.assertEqual(multiple.returncode, 2)
-        self.assertFalse((self.root / "folder '%%f'-copy2").exists())
+        self.assertEqual(set(self.root.iterdir()), before)
         remote = self.run_action(action, paths=[source], uris=["sftp://example/folder"])
         self.assertEqual(remote.returncode, 1)
         self.assertIn(b"non-file URI refused", remote.stderr)
+        self.assertEqual(set(self.root.iterdir()), before)
 
     def test_target_paths_and_prefixed_target_directory(self):
         match = [{"kind": "any", "count": {"min": 1}, "contexts": ["background", "selection"]}]

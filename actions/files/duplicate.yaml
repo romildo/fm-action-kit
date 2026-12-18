@@ -4,8 +4,8 @@ name:
   en: Duplicate
   pt_BR: Duplicar
 description:
-  en: Create a numbered copy of the selected item
-  pt_BR: Criar uma cópia numerada do item selecionado
+  en: Create a timestamped copy of the selected item
+  pt_BR: Criar uma cópia do item selecionado com data e hora
 icon: edit-copy
 match:
 - count: 1
