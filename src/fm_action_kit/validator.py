@@ -120,6 +120,8 @@ def _semantic(document: dict[str, Any], source: str) -> tuple[Issue, ...]:
             continue
         location = f"/run/{arg_field}/{index}"
         ref = Reference(arg["ref"])
+        # Effective-item references (target.*) also allow background clauses.
+        # In particular, target.paths is plural and local even for one item.
         if ref.plural and "prefix" in arg:
             reject(location, "A plural reference expands to separate arguments and cannot use prefix")
         for clause_index, clause in enumerate(clauses):

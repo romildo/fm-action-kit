@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.0.dev3] — Phase 2.2.1
+
+- Add the plural, local `target.paths` reference for selected items and the
+  displayed directory in background context, with a separate native backend
+  capability and PCManFM-Qt `%F` mapping.
+- Generalize Open in Emacs to multiple files, directories and mixed selections.
+- Add Open in Emacs Client, creating a new graphical frame in the server
+  with no wait and automatic daemon startup when needed.
+- Extend semantic validation coverage, native-generation and GLib argv
+  tests, and the installed-wheel smoke test for the expanded catalog.
+
+Twelve definitions are bundled, ten native for PCManFM-Qt and two deferred
+helpers. Existing schema version 1 definitions remain valid.
+
 ## [0.1.0.dev2] — Phase 2.2
 
 - Add a reusable DES-EMA serializer and native PCManFM-Qt adapter based on

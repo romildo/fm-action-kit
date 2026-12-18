@@ -6,7 +6,8 @@ requirements and the supplied PCManFM-Qt action collection, the Thunar
 
 - Meld retains comparison of two or three files or two or three directories.
 - VS Code remains a two-file diff.
-- Emacs opens a directory, including its background.
+- Emacs originally opened a directory, including its background. Phase 2.2.1
+  generalizes it to local file and directory selections and adds Emacs Client.
 - Five terminal launchers use structured arguments rather than the original
   common shell wrapper.
 - Disk Usage launches Filelight and uses a corresponding icon.
@@ -23,6 +24,6 @@ The draft MIT license uses the collective project contributors as copyright
 holder; confirm ownership and attribution before publishing externally.
 
 Image append, desktop wallpaper, the default terminal launcher, and
-privileged actions are not yet included in the initial catalog. Phase 2.2
-generates the nine direct-command actions for PCManFM-Qt; the two planned
+privileged actions are not yet included in the initial catalog. Phase 2.2.1
+generates ten direct-command actions for PCManFM-Qt; the two planned
 helpers still have no runtime implementation.

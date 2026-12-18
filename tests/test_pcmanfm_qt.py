@@ -83,9 +83,9 @@ def matches_entry(entry, items):
 
 
 class BackendOutputTests(unittest.TestCase):
-    def test_bundled_catalog_generates_nine_actions(self):
+    def test_bundled_catalog_generates_ten_actions(self):
         result = PcmanfmQtBackend().generate(load_catalog().actions)
-        self.assertEqual(len(result.artifacts), 9)
+        self.assertEqual(len(result.artifacts), 10)
         self.assertEqual(result.skipped_action_ids, ("duplicate", "follow-symlink"))
         for artifact in result.artifacts:
             with self.subTest(artifact=artifact.path):
@@ -123,7 +123,49 @@ class BackendOutputTests(unittest.TestCase):
         self.assertEqual(qterm["Desktop Entry"]["TargetLocation"], "true")
         self.assertTrue(matches_entry(qterm, [True]))
         self.assertFalse(matches_entry(qterm, [False]))
-        self.assertEqual(profiles(render(load_catalog().get("open-in-emacs")))[0]["Exec"], "emacs %f")
+
+    def test_emacs_actions_match_any_nonempty_local_selection_or_background(self):
+        catalog = load_catalog()
+        cases = (
+            ("open-in-emacs", "emacs", "emacs -- %F"),
+            ("open-in-emacsclient", "emacsclient",
+             "emacsclient --no-wait --create-frame --alternate-editor= %F"),
+        )
+        for action_id, executable, command in cases:
+            with self.subTest(action_id=action_id):
+                entry = render(catalog.get(action_id))
+                root = entry["Desktop Entry"]
+                self.assertEqual(root["TargetContext"], "true")
+                self.assertEqual(root["TargetLocation"], "true")
+                self.assertEqual(root["Schemes"], "file;")
+                self.assertEqual(root["TryExec"], executable)
+                profile, = profiles(entry)
+                self.assertEqual(profile["MimeTypes"], "all/all;")
+                self.assertEqual(profile["SelectionCount"], ">0")
+                self.assertEqual(profile["Exec"], command)
+                if executable == "emacsclient":
+                    self.assertEqual(profile["TryExec"], "emacs")
+                else:
+                    self.assertNotIn("TryExec", profile)
+                self.assertFalse(matches_entry(entry, []))
+                for count in range(1, 6):
+                    for items in itertools.product((False, True), repeat=count):
+                        self.assertTrue(matches_entry(entry, items), items)
+                # Folder background is represented by one effective directory.
+                self.assertTrue(matches_entry(entry, [True]))
+
+    def test_target_paths_does_not_weaken_context_restrictions(self):
+        for contexts in (["selection"], ["background"]):
+            with self.subTest(contexts=contexts):
+                action = action_with([{"kind": "any", "count": {"min": 1},
+                                       "contexts": contexts}],
+                                     ["example", {"ref": "target.paths"}])
+                result = PcmanfmQtBackend().generate([action])
+                self.assertEqual(result.artifacts, ())
+                self.assertIs(result.assessments[0].compatibility, Compatibility.UNSUPPORTED)
+        action = action_with([{"kind": "files", "count": {"min": 1}}],
+                             ["example", {"ref": "target.paths"}])
+        self.assertEqual(profiles(render(action))[0]["Exec"], "example %F")
 
     def test_multiple_count_shapes_and_alternatives(self):
         action = action_with([
@@ -325,6 +367,24 @@ class GlibTests(unittest.TestCase):
         self.assertEqual(self.argv(self.expanded(command, paths)),
                          ["/tmp/my app", *literals, *paths])
 
+    def test_emacs_target_paths_round_trip_for_selection_and_background(self):
+        catalog = load_catalog()
+        cases = (
+            ("open-in-emacs", ["emacs", "--"]),
+            ("open-in-emacsclient",
+             ["emacsclient", "--no-wait", "--create-frame", "--alternate-editor="]),
+        )
+        for action_id, fixed_args in cases:
+            exec_line = self.get_exec(catalog.get(action_id))
+            for paths in (
+                ["/tmp/current directory 100%"],
+                ["/tmp/ação 'file' %F.txt", "/tmp/directory with spaces",
+                 "/tmp/-option", "/tmp/line\nbreak;$(touch nope)"],
+            ):
+                with self.subTest(action_id=action_id, paths=paths):
+                    self.assertEqual(self.argv(self.expanded(exec_line, paths)),
+                                     fixed_args + paths)
+
     def test_prefixed_reference_stays_one_argument(self):
         action = action_with([{"kind": "directories", "count": 1,
                                "contexts": ["selection", "background"]}],
@@ -352,15 +412,28 @@ class GenerateCliTests(unittest.TestCase):
             output = Path(tmp) / "generated"
             code, stdout, stderr = self.invoke(output)
             self.assertEqual(code, 0)
-            self.assertIn("Generated 9 file(s)", stdout)
+            self.assertIn("Generated 10 file(s)", stdout)
             self.assertIn("Skipped: duplicate, follow-symlink", stderr)
-            self.assertEqual(len(list(output.glob("*.desktop"))), 9)
+            self.assertEqual(len(list(output.glob("*.desktop"))), 10)
             existing = output / "fm-action-kit-meld.desktop"
             before = existing.read_bytes()
             code, _, stderr = self.invoke(output, "--action", "meld")
             self.assertEqual(code, 1)
             self.assertIn("Refusing to overwrite", stderr)
             self.assertEqual(existing.read_bytes(), before)
+
+    def test_generate_emacs_pair_strictly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "editors"
+            code, stdout, stderr = self.invoke(
+                output, "--strict", "--action", "open-in-emacs", "--action", "open-in-emacsclient"
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("Generated 2 file(s)", stdout)
+            self.assertNotIn("error:", stderr)
+            self.assertEqual(sorted(p.name for p in output.glob("*.desktop")), [
+                "fm-action-kit-open-in-emacs.desktop", "fm-action-kit-open-in-emacsclient.desktop",
+            ])
 
     def test_strict_and_explicit_unsupported_produce_no_output(self):
         with tempfile.TemporaryDirectory() as tmp:
