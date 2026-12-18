@@ -129,9 +129,11 @@ def _count_range(clause: MatchClause) -> str:
 def _disjoint(a: MatchClause, b: MatchClause) -> bool:
     # Only prove disjointness from types and counts. Do not guess whether
     # arbitrary glob patterns are disjoint.
-    if a.kind in _TYPES and b.kind in _TYPES:
-        if not set(_TYPES[a.kind]).intersection(_TYPES[b.kind]):
-            return True
+    if (
+        a.kind in _TYPES and b.kind in _TYPES
+        and not set(_TYPES[a.kind]).intersection(_TYPES[b.kind])
+    ):
+        return True
     return (
         (a.count.maximum is not None and a.count.maximum < b.count.minimum)
         or (b.count.maximum is not None and b.count.maximum < a.count.minimum)
