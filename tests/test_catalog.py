@@ -73,6 +73,38 @@ class ModelTests(unittest.TestCase):
                                                        "--working-directory="),))
         self.assertEqual(action.executables, ("foot",))
 
+    def test_target_paths_accepts_all_contexts(self):
+        for contexts in (["selection"], ["background"], ["selection", "background"]):
+            with self.subTest(contexts=contexts):
+                raw = definition()
+                raw["match"][0].update(kind="any", count={"min": 1}, contexts=contexts)
+                raw["run"]["argv"] = ["emacs", "--", {"ref": "target.paths"}]
+                action = parse(raw)
+                self.assertEqual(action.run.args[-1], RefArgument(Reference.TARGET_PATHS))
+                self.assertTrue(action.run.args[-1].ref.plural)
+                self.assertTrue(action.run.args[-1].ref.local)
+                self.assertFalse(action.run.args[-1].ref.selection)
+
+    def test_emacs_catalog_actions(self):
+        catalog = load_catalog()
+        for action_id, executable, expected_args in (
+            ("open-in-emacs", "emacs", ("--",)),
+            ("open-in-emacsclient", "emacsclient",
+             ("--no-wait", "--create-frame", "--alternate-editor=")),
+        ):
+            with self.subTest(action_id=action_id):
+                action = catalog.get(action_id)
+                self.assertEqual(action.run.executable, executable)
+                self.assertEqual(action.run.args, (*expected_args, RefArgument(Reference.TARGET_PATHS)))
+                self.assertEqual(len(action.match), 1)
+                clause = action.match[0]
+                self.assertIs(clause.kind, Kind.ANY)
+                self.assertEqual(clause.count.minimum, 1)
+                self.assertIsNone(clause.count.maximum)
+                self.assertEqual(clause.schemes, ("file",))
+                self.assertEqual(set(clause.contexts), {Context.SELECTION, Context.BACKGROUND})
+        self.assertEqual(catalog.get("open-in-emacsclient").executables, ("emacsclient", "emacs"))
+
     def test_literal_arguments_not_interpreted(self):
         raw = definition()
         raw["run"]["argv"] = ["example", "a b", "x=y", "", r"100% $HOME ; \\ literal"]
@@ -95,7 +127,7 @@ class ModelTests(unittest.TestCase):
 
     def test_bundled_catalog(self):
         catalog = load_catalog()
-        self.assertEqual(len(catalog.actions), 11)
+        self.assertEqual(len(catalog.actions), 12)
         ids = [a.id for a in catalog.actions]
         self.assertEqual(ids, sorted(set(ids)))
         meld = catalog.get("meld")
@@ -170,6 +202,23 @@ class ValidationTests(unittest.TestCase):
         self.check_invalid(raw, "Local path reference")
         raw["run"]["argv"][1] = {"ref": "selection.uri"}
         self.assertIsInstance(parse(raw).run, Command)
+
+    def test_target_paths_rejects_prefix(self):
+        raw = definition()
+        raw["run"]["argv"][1] = {"ref": "target.paths", "prefix": "--file="}
+        self.check_invalid(raw, "plural reference")
+
+    def test_target_paths_rejects_any_remote_clause(self):
+        raw = definition()
+        raw["run"]["argv"][1] = {"ref": "target.paths"}
+        for contexts in (["selection"], ["background"], ["selection", "background"]):
+            with self.subTest(contexts=contexts):
+                raw["match"] = [
+                    {"kind": "any", "count": 1, "schemes": ["file"]},
+                    {"kind": "any", "count": 1, "contexts": contexts,
+                     "schemes": ["file", "sftp"]},
+                ]
+                self.check_invalid(raw, "Local path reference")
 
     def test_selection_reference_in_background(self):
         raw = definition()
@@ -257,7 +306,7 @@ class CatalogAndCliTests(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(main(["validate"]), 0)
-        self.assertIn("Validated 11 action(s)", output.getvalue())
+        self.assertIn("Validated 12 action(s)", output.getvalue())
 
     def test_cli_locale(self):
         output = io.StringIO()
