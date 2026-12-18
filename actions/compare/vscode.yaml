@@ -1,0 +1,24 @@
+schema_version: 1
+id: vscode-diff
+name:
+  en: Compare with Visual Studio Code
+  pt_BR: Comparar com Visual Studio Code
+  fr: Comparer avec Visual Studio Code
+description:
+  en: Compare two selected files
+  pt_BR: Comparar dois arquivos selecionados
+  fr: Comparer deux fichiers sélectionnés
+icon: vscode
+requires:
+  executables:
+  - code
+match:
+- count: 2
+  kind: files
+  schemes:
+  - file
+run:
+  argv:
+  - code
+  - --diff
+  - ref: selection.paths

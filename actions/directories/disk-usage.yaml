@@ -1,0 +1,24 @@
+schema_version: 1
+id: disk-usage
+name:
+  en: Disk Usage
+  pt_BR: Uso de disco
+description:
+  en: Analyze the directory with Filelight
+  pt_BR: Analisar o diretório com Filelight
+icon: filelight
+requires:
+  executables:
+  - filelight
+match:
+- count: 1
+  kind: directories
+  schemes:
+  - file
+  contexts:
+  - selection
+  - background
+run:
+  argv:
+  - filelight
+  - ref: target.directory

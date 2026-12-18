@@ -1,0 +1,24 @@
+schema_version: 1
+id: open-in-emacs
+name:
+  en: Open in Emacs
+  pt_BR: Abrir no Emacs
+description:
+  en: Open a directory in Emacs
+  pt_BR: Abrir um diretório no Emacs
+icon: emacs
+requires:
+  executables:
+  - emacs
+match:
+- count: 1
+  kind: directories
+  schemes:
+  - file
+  contexts:
+  - selection
+  - background
+run:
+  argv:
+  - emacs
+  - ref: target.directory

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install '.[dev]'
+      - run: python -m pytest
+      - run: ruff check .
+      - run: python -m build
+      - name: Smoke test the installed wheel from outside the checkout
+        run: |
+          python -m venv /tmp/fm-action-kit-wheel-test
+          /tmp/fm-action-kit-wheel-test/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit validate
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit list --locale pt_BR

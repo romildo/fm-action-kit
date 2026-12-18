@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fm-action-kit"
+version = "0.1.0.dev0"
+description = "Declarative, portable custom actions for Linux file managers"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["PyYAML>=6.0.1,<7", "jsonschema>=4.18,<5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "build>=1.2"]
+
+[project.scripts]
+fm-action-kit = "fm_action_kit.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fm_action_kit"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"actions" = "fm_action_kit/data/actions"
+"schemas" = "fm_action_kit/data/schemas"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/actions", "/schemas", "/tests", "/docs", "/.github", "/.gitignore", "/pyproject.toml", "/README.md", "/LICENSE", "/CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100

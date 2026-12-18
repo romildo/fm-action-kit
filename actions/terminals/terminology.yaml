@@ -1,0 +1,25 @@
+schema_version: 1
+id: open-in-terminology
+name:
+  en: Open in Terminology
+  pt_BR: Abrir no Terminology
+description:
+  en: Open Terminology in this directory
+  pt_BR: Abrir Terminology neste diretório
+icon: terminology
+requires:
+  executables:
+  - terminology
+match:
+- count: 1
+  kind: directories
+  schemes:
+  - file
+  contexts:
+  - selection
+  - background
+run:
+  argv:
+  - terminology
+  - ref: target.directory
+    prefix: --current-directory=

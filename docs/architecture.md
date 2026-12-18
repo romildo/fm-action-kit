@@ -1,0 +1,69 @@
+# Architecture and development roadmap
+
+## Phase 1: completed scope
+
+- `schemas/action.schema.json`: JSON Schema Draft 2020-12, version 1.
+- `model.py`: immutable typed objects; no file-manager syntax.
+- `loader.py`: strict safe YAML parsing, normalization, deterministic catalog
+  discovery, aggregate diagnostics and ID uniqueness.
+- `validator.py`: structural and semantic validation.
+- `resources.py`: canonical resources in the checkout and packaged wheel.
+- `cli.py`: read-only validation and inspection commands.
+- `actions/`: initial catalog, organized by purpose.
+- `tests/`: model, schema, loader, catalog, and CLI tests.
+
+Only PyYAML and jsonschema are runtime dependencies. The project uses argparse
+and standard-library data classes. The build system is Hatchling.
+
+## Phase 2: backend generators
+
+Implement a shared DES-EMA generator and PCManFM-Qt-specific adapter. Implement
+a separate Thunar XML adapter. Test native semantics rather than presuming
+compatibility. Backends accept normalized model objects, return generated
+artifacts and diagnostics, and do not themselves install files. Expose a
+`generate` command after these adapters exist.
+
+Compatibility levels: native, runtime validation, unsupported. Never silently
+weaken conditions. For a destructive or modifying action, if invocation
+context cannot be distinguished reliably, do not generate it. Runtime
+validation can prevent execution but cannot hide a menu item.
+
+Validate escaping for spaces, Unicode, percent signs, quotes, commas, equal
+signs, and leading hyphens. Verify local-only schemes, selection counts, and
+mixed selections against actual target file-manager versions. Thunar may need
+separate entries or runtime validation where exact conditions cannot be
+expressed natively.
+
+## Phase 3: runtime helpers
+
+- Duplicate: preserve symbolic links, including dangling links; do not
+  overwrite any existing destination; atomic collision handling; preserve
+  numbered naming with last suffix on files, full name for directories;
+  reject special files; surface errors and a nonzero status.
+- Follow links: resolve final existing targets relative to the link parent;
+  handle dangling/cyclic links; encode file URIs; invoke a typed D-Bus
+  ShowItems request or a suitable backend-specific reveal operation.
+- Append images: explicit input order, explicit output path, no silent overwrite.
+
+Implement helper dispatch only after the operations are ready. Do not execute
+arbitrary helper names from catalog files.
+
+## Phase 4: install and manage
+
+Selective installs, dependency checks, stable IDs, dry-run previews, ownership
+tracking, safe backups and uninstall. Respect XDG paths and preserve unmanaged
+entries. For PCManFM-Qt, generate individual files. For Thunar, merge entries
+without replacing unmanaged actions. Detect read-only configurations.
+Keep generation independent of installation to support NixOS/Home Manager.
+
+## Phase 5: release 0.1.0
+
+Desktop integration testing on PCManFM-Qt and Thunar, actual runtime tests for
+helpers, complete documentation, packaging, user review. The default terminal,
+wallpaper and image actions need additional backend and behavior design.
+Root actions remain deferred; the legacy test action is a fixture only.
+
+## Phase 6: additional backends and distribution
+
+Dolphin, Nemo, other DES-EMA-compatible managers, declarative NixOS support,
+menu grouping and ordering if supported, additional translations.

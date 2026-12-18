@@ -1,0 +1,25 @@
+schema_version: 1
+id: open-in-foot
+name:
+  en: Open in Foot
+  pt_BR: Abrir no Foot
+description:
+  en: Open Foot in this directory
+  pt_BR: Abrir Foot neste diretório
+icon: foot
+requires:
+  executables:
+  - foot
+match:
+- count: 1
+  kind: directories
+  schemes:
+  - file
+  contexts:
+  - selection
+  - background
+run:
+  argv:
+  - foot
+  - ref: target.directory
+    prefix: --working-directory=

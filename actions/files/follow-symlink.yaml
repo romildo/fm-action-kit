@@ -1,0 +1,19 @@
+schema_version: 1
+id: follow-symlink
+name:
+  en: Follow Symbolic Links
+  pt_BR: Seguir links simbólicos
+description:
+  en: Reveal the final targets of selected symbolic links
+  pt_BR: Mostrar os destinos finais dos links simbólicos selecionados
+icon: emblem-symbolic-link
+match:
+- count:
+    min: 1
+  kind: symlinks
+  schemes:
+  - file
+run:
+  helper: follow-symlink
+  args:
+  - ref: selection.paths

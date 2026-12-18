@@ -1,0 +1,25 @@
+schema_version: 1
+id: open-in-xfce4-terminal
+name:
+  en: Open in Xfce Terminal
+  pt_BR: Abrir no Xfce Terminal
+description:
+  en: Open Xfce Terminal in this directory
+  pt_BR: Abrir Xfce Terminal neste diretório
+icon: org.xfce.terminal
+requires:
+  executables:
+  - xfce4-terminal
+match:
+- count: 1
+  kind: directories
+  schemes:
+  - file
+  contexts:
+  - selection
+  - background
+run:
+  argv:
+  - xfce4-terminal
+  - ref: target.directory
+    prefix: --working-directory=

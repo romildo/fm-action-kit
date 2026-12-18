@@ -1,0 +1,31 @@
+schema_version: 1
+id: meld
+name:
+  en: Compare with Meld
+  pt_BR: Comparar com Meld
+  fr: Comparer avec Meld
+description:
+  en: Compare two or three files or two or three directories
+  pt_BR: Comparar dois ou três arquivos ou dois ou três diretórios
+  fr: Comparer deux ou trois fichiers ou deux ou trois dossiers
+icon: org.gnome.meld
+requires:
+  executables:
+  - meld
+match:
+- count:
+    min: 2
+    max: 3
+  kind: files
+  schemes:
+  - file
+- count:
+    min: 2
+    max: 3
+  kind: directories
+  schemes:
+  - file
+run:
+  argv:
+  - meld
+  - ref: selection.paths

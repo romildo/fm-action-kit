@@ -1,0 +1,18 @@
+schema_version: 1
+id: duplicate
+name:
+  en: Duplicate
+  pt_BR: Duplicar
+description:
+  en: Create a numbered copy of the selected item
+  pt_BR: Criar uma cópia numerada do item selecionado
+icon: edit-copy
+match:
+- count: 1
+  kind: any
+  schemes:
+  - file
+run:
+  helper: duplicate
+  args:
+  - ref: selection.path
