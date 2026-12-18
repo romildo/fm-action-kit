@@ -263,8 +263,8 @@ class ManagementTests(unittest.TestCase):
             LEGACY.replace(b"<unique-id>mine", b"<unique-id>fm-action-kit-meld--1"),
             b"<actions><action>",
             b"<!DOCTYPE actions [<!ENTITY e 'bad'>]><actions>&e;</actions>",
-            b"<actions><action><unique-id>x</unique-id></action>"
-            b"<action><unique-id>x</unique-id></action></actions>",
+            (b"<actions><action><unique-id>x</unique-id></action>"
+             b"<action><unique-id>x</unique-id></action></actions>"),
         ):
             path.write_bytes(contents)
             self.install("thunar", "meld", expected=1)
@@ -310,9 +310,11 @@ class ManagementTests(unittest.TestCase):
                 raise SystemExit("simulated process exit before manifest")
             write_change(path, before, after)
 
-        with patch("fm_action_kit.management.transaction.write_change", side_effect=failed):
-            with self.assertRaises(SystemExit):
-                self.install()
+        with (
+            patch("fm_action_kit.management.transaction.write_change", side_effect=failed),
+            self.assertRaises(SystemExit),
+        ):
+            self.install()
         self.assertTrue(file.exists())
         self.assertTrue(loc.pending.exists())
         self.invoke("status", "--backend", loc.backend, expected=1)
