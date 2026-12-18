@@ -119,9 +119,12 @@ class ResolveTests(unittest.TestCase):
             (subprocess.CalledProcessError(1, "gdbus", stderr="service unavailable"),
              "service unavailable"),
         ):
-            with self.subTest(failure=failure), patch("subprocess.run", side_effect=failure):
-                with self.assertRaisesRegex(FollowSymlinkError, message):
-                    follow_symlinks([self.link])
+            with (
+                self.subTest(failure=failure),
+                patch("subprocess.run", side_effect=failure),
+                self.assertRaisesRegex(FollowSymlinkError, message),
+            ):
+                follow_symlinks([self.link])
 
     def test_real_glib_parses_the_exact_uri_array(self):
         library = os.environ.get("FM_ACTION_KIT_TEST_GLIB") or ctypes.util.find_library("glib-2.0")
