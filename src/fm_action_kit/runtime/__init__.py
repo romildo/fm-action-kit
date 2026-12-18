@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from ..model import Action, Command, Context, Helper, RefArgument, Reference
-from .duplicate import DuplicateError, duplicate as duplicate_item
+from .duplicate import DuplicateError
+from .duplicate import duplicate as duplicate_item
 
 EXECUTABLE = "fm-action-kit"
 
