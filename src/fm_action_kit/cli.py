@@ -14,7 +14,6 @@ from .loader import Catalog, CatalogError, load_catalog
 from .model import Command
 from .output import OutputError, write_artifacts
 
-
 _BACKENDS = {"pcmanfm-qt": PcmanfmQtBackend}
 
 
