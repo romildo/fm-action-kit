@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.0.dev8] — Phase 4
+
+- Add per-user install, update, uninstall, status and recovery commands for
+  PCManFM-Qt and Thunar, with selective IDs, dependency checks and dry runs.
+- Record explicit ownership and checksums in separate XDG state manifests;
+  refuse unmanaged collisions, independently edited entries and unsafe
+  symlinked/read-only configuration paths.
+- Merge Thunar entries by stable native unique ID, preserving unrelated
+  XML elements, legacy actions, comments and the existing action order.
+- Back up original bytes and modes before mutation; coordinate writers
+  and recover interrupted transactions without overwriting independent edits.
+- Keep generation independent for packaging and declarative configuration.
+
 ## [0.1.0.dev7] — Phase 3.3
 
 - Register Append Images and two localized vertical/horizontal join actions.

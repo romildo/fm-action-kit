@@ -179,8 +179,9 @@ Such actions still have runtime-validation compatibility and warning
 diagnostics; checking at launch does not hide menu entries. Selective
 generation and `--strict` require all requested actions to be emitted,
 including those with implemented guards. They do not require all predicates
-to be native. No installer is exposed and no commands from the catalog are
-executed during generation. Adapters must not declare helper-command support
+to be native. The separate [management layer](installation.md) consumes
+backend artifacts; no catalog commands are executed during generation or
+installation. Adapters must not declare helper-command support
 unless the named helper can actually be dispatched safely.
 
 ## Testing

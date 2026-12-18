@@ -63,3 +63,24 @@ jobs:
           magick -size 2x3 xc:blue blue.png
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper append-images --direction vertical --output joined.png -- red.png blue.png
           test "$(magick identify -format '%wx%h' joined.png)" = 3x5
+
+          # Exercise the installed management CLI only in isolated XDG locations.
+          export XDG_DATA_HOME=/tmp/fm-action-kit-wheel-management/data
+          export XDG_CONFIG_HOME=/tmp/fm-action-kit-wheel-management/config
+          export XDG_STATE_HOME=/tmp/fm-action-kit-wheel-management/state
+          kit=/tmp/fm-action-kit-wheel-test/bin/fm-action-kit
+          "$kit" install --backend pcmanfm-qt --action meld --allow-missing-dependencies --dry-run
+          test ! -e "$XDG_DATA_HOME"
+          test ! -e "$XDG_STATE_HOME"
+          "$kit" install --backend pcmanfm-qt --action meld --allow-missing-dependencies
+          test -f "$XDG_DATA_HOME/file-manager/actions/fm-action-kit-meld.desktop"
+          "$kit" status --backend pcmanfm-qt | grep -q 'installed'
+          "$kit" update --backend pcmanfm-qt --allow-missing-dependencies
+          "$kit" uninstall --backend pcmanfm-qt --all
+          test ! -e "$XDG_DATA_HOME/file-manager/actions/fm-action-kit-meld.desktop"
+          mkdir -p "$XDG_CONFIG_HOME/Thunar"
+          printf '<actions><action><unique-id>user-custom</unique-id></action></actions>' > "$XDG_CONFIG_HOME/Thunar/uca.xml"
+          "$kit" install --backend thunar --action meld --allow-missing-dependencies
+          "$kit" status --backend thunar | grep -q 'installed'
+          "$kit" uninstall --backend thunar --all
+          /tmp/fm-action-kit-wheel-test/bin/python -c 'import os; from xml.etree import ElementTree as ET; assert [x.text for x in ET.parse(os.environ["XDG_CONFIG_HOME"] + "/Thunar/uca.xml").findall("action/unique-id")] == ["user-custom"]'

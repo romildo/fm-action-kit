@@ -12,6 +12,7 @@ from .backends import BackendError
 from .backends.pcmanfm_qt import PcmanfmQtBackend
 from .backends.thunar import ThunarBackend
 from .loader import Catalog, CatalogError, load_catalog
+from .management import cli as management_cli
 from .model import Command
 from .output import OutputError, write_artifacts
 from .runtime import REGISTERED_HELPERS, add_helper_parsers
@@ -42,6 +43,7 @@ def parser() -> argparse.ArgumentParser:
     generate.add_argument(
         "--strict", action="store_true", help="Fail without writing if any action is skipped"
     )
+    management_cli.add_parsers(sub, sorted(_BACKENDS))
     helper = sub.add_parser("run-helper", help="Execute a registered runtime helper")
     add_helper_parsers(helper)
     return root
@@ -51,6 +53,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.command == "run-helper":
         return args.helper_handler(args)
+    if args.command in management_cli.COMMANDS:
+        return management_cli.run(args, _BACKENDS)
     try:
         catalog = load_catalog(args.catalog)
     except (CatalogError, OSError) as exc:

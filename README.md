@@ -2,10 +2,11 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 3.3 Join Images (`0.1.0.dev7`). This development
+**Status:** Phase 4 Install and Manage (`0.1.0.dev8`). This development
 snapshot validates and lists definitions, generates PCManFM-Qt DES-EMA files
 or a shared Thunar UCA XML document, and implements Duplicate, Follow
-Symbolic Links and Append Images runtime helpers. Installation remains planned.
+Symbolic Links and Append Images runtime helpers. Per-user installation,
+updates, uninstall, status and interrupted-operation recovery are available.
 
 ## Getting started
 
@@ -75,6 +76,25 @@ See [Thunar generation](docs/thunar.md) for limitations and safe manual
 testing. Generation **does not merge an existing Thunar configuration**;
 do not replace an existing `uca.xml` with the generated file.
 
+### Install and manage actions
+
+Preview changes before applying them:
+
+```sh
+fm-action-kit install --backend pcmanfm-qt --dry-run
+fm-action-kit install --backend pcmanfm-qt --action meld --action open-in-emacs
+fm-action-kit status --backend pcmanfm-qt
+fm-action-kit update --backend pcmanfm-qt --dry-run
+fm-action-kit uninstall --backend pcmanfm-qt --action meld --dry-run
+```
+
+Both backends support selective installs, dependency checks, safe backups
+and removal of only tracked actions. Thunar merges individual entries
+without adopting or deleting existing unmanaged entries. Close the file
+manager before changing its configuration. See [installation and management](docs/installation.md)
+for dependency overrides, XDG locations, NixOS/Home Manager considerations,
+ownership and recovery.
+
 ### Run the Duplicate helper directly
 
 ```sh
@@ -126,7 +146,7 @@ replaced. See [Runtime helpers](docs/runtime-helpers.md) for supported
 static raster formats, limits and manual tests.
 
 The CLI returns 0 for success (including a whole-catalog export with
-reported skips), 1 for validation or generation errors, and 2 for incorrect
+reported skips), 1 for validation, generation or management errors, and 2 for incorrect
 CLI usage.
 
 If you already have PyYAML and jsonschema, you can work from the source tree

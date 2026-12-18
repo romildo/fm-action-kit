@@ -23,7 +23,8 @@ Generation never executes a catalog command, writes into an implicit
 installation location, or overwrites an existing destination. Pass a new
 output directory for repeated runs. All destination collisions are checked
 before writing; unexpected I/O failures can leave partial output and are
-reported. Installation and ownership tracking belong to Phase 4.
+reported. For Phase 4 installation and ownership tracking, see
+[installation and management](installation.md).
 
 ## Bundled catalog
 
