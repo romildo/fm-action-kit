@@ -313,7 +313,8 @@ class CatalogAndCliTests(unittest.TestCase):
         with redirect_stdout(output):
             self.assertEqual(main(["list", "--locale", "pt_BR"]), 0)
         self.assertIn("Comparar com Meld", output.getvalue())
-        self.assertIn("helper (planned)", output.getvalue())
+        self.assertIn("duplicate\thelper (available)", output.getvalue())
+        self.assertIn("follow-symlink\thelper (planned)", output.getvalue())
 
     def test_cli_error_status(self):
         output = io.StringIO()

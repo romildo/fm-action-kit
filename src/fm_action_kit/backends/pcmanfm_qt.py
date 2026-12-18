@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..model import Action, Command, Context, Kind, MatchClause, RefArgument, Reference
+from ..runtime import HelperDefinitionError, compile_helper, execution_dependencies
 from .base import Artifact, Backend, BackendError
 from .capabilities import BackendCapabilities, Compatibility, Feature
 from .desema import Value, literal_percent, localized_fields, serialize_action
@@ -37,6 +38,7 @@ _NATIVE = frozenset({
     Feature.SINGLE_DEPENDENCY,
     Feature.MULTIPLE_DEPENDENCIES,
     Feature.DIRECT_COMMAND,
+    Feature.HELPER_COMMAND,
     Feature.LITERAL_ARGUMENTS,
     Feature.SELECTION_PATH,
     Feature.SELECTION_PATHS,
@@ -116,7 +118,7 @@ def _literal_arg(value: str) -> str:
 def _exec(action: Action) -> str:
     run = action.run
     if not isinstance(run, Command):
-        raise BackendError("Runtime helper execution has not been implemented")
+        run = compile_helper(action)
     tokens = [_literal_arg(run.executable)]
     first_ref = next((arg.ref for arg in run.args if isinstance(arg, RefArgument)), None)
     # Singular field codes otherwise cause libfm-qt to launch once per item.
@@ -163,7 +165,12 @@ class PcmanfmQtBackend(Backend):
             _count_plan(action)
         except BackendError as exc:
             yield _constraint("/match", str(exc), Feature.COUNT_RANGE)
-        if len(action.executables) > 2:
+        if not isinstance(action.run, Command):
+            try:
+                compile_helper(action)
+            except HelperDefinitionError as exc:
+                yield _constraint("/run/helper", str(exc), Feature.HELPER_COMMAND)
+        if len(execution_dependencies(action)) > 2:
             yield _constraint(
                 "/requires/executables", "At most two independent TryExec checks are representable",
                 Feature.MULTIPLE_DEPENDENCIES,
@@ -228,8 +235,9 @@ class PcmanfmQtBackend(Backend):
         # In 2.4.0 both menu classes test TargetContext, not TargetLocation.
         entry["TargetContext"] = True
         entry["TargetLocation"] = any(Context.BACKGROUND in c.contexts for c in action.match)
-        if action.executables:
-            entry["TryExec"] = literal_percent(action.executables[0])
+        dependencies = execution_dependencies(action)
+        if dependencies:
+            entry["TryExec"] = literal_percent(dependencies[0])
         common_schemes = action.match[0].schemes
         if all(c.schemes == common_schemes for c in action.match):
             entry["Schemes"] = common_schemes
@@ -255,8 +263,8 @@ class PcmanfmQtBackend(Backend):
             if clause.patterns:
                 fields["Basenames"] = clause.patterns
                 fields["Matchcase"] = True
-            if len(action.executables) == 2:
-                fields["TryExec"] = literal_percent(action.executables[1])
+            if len(dependencies) == 2:
+                fields["TryExec"] = literal_percent(dependencies[1])
             fields["Exec"] = command_line
             profiles.append((f"profile-{index}", fields))
         return serialize_action(entry, profiles)

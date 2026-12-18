@@ -2,9 +2,10 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 2.3 Thunar adapter (`0.1.0.dev4`). This development snapshot
-validates and lists definitions and generates PCManFM-Qt DES-EMA files or
-a shared Thunar UCA XML document. Runtime helpers and installation remain
+**Status:** Phase 3.1 Duplicate runtime helper (`0.1.0.dev5`). This development
+snapshot validates and lists definitions, generates PCManFM-Qt DES-EMA files
+or a shared Thunar UCA XML document, and implements the first allowlisted
+runtime helper. Follow Symbolic Links, image append and installation remain
 planned.
 
 ## Getting started
@@ -34,7 +35,8 @@ fm-action-kit generate --backend pcmanfm-qt --output ./generated/pcmanfm-qt
 ```
 
 The bundled catalog generates ten native actions and reports two skipped
-planned helpers (Duplicate and Follow Symbolic Links). Use a fresh output
+actions (Duplicate lacks an observable selection-only context on this
+backend; Follow Symbolic Links is still planned). Use a fresh output
 directory; generation does not overwrite files, install actions, or run any
 of the catalog commands.
 
@@ -60,16 +62,32 @@ for compatibility details and manual desktop testing.
 fm-action-kit generate --backend thunar --output ./generated/thunar
 ```
 
-The same ten direct actions generate eleven entries in one `uca.xml`.
+Ten direct actions and Duplicate generate twelve entries in one `uca.xml`.
 Thunar checks local path availability and type/count predicates in its menus.
 Additional launch-time guards enforce the file URI scheme and executable
 dependencies; the generator reports these as runtime-validation warnings.
 Meld has separate file and directory entries, so mixed selections are
-excluded. The two planned helpers are still skipped.
+excluded. Duplicate has an additional runtime guard for selection-only
+invocation; Follow Symbolic Links is still skipped.
 
 See [Thunar generation](docs/thunar.md) for limitations and safe manual
 testing. Generation **does not merge an existing Thunar configuration**;
 do not replace an existing `uca.xml` with the generated file.
+
+### Run the Duplicate helper directly
+
+```sh
+fm-action-kit run-helper duplicate -- /path/to/report.tar.gz
+# Creates /path/to/report.tar-copy1.gz (or the next free number).
+```
+
+The helper copies one local regular file, directory or symbolic link.
+It preserves link text, including dangling links, and never replaces an
+existing destination. A private sibling staging directory and Linux's
+atomic non-replacing rename prevent partial publication and collision
+overwrites. Unsupported objects and filesystems are refused. See
+[Runtime helpers](docs/runtime-helpers.md) for metadata policy, limitations,
+safe tests, and how to generate a file-only Duplicate action for PCManFM-Qt.
 
 The CLI returns 0 for success (including a whole-catalog export with
 reported skips), 1 for validation or generation errors, and 2 for incorrect
@@ -90,7 +108,7 @@ PYTHONPATH=src python -m fm_action_kit list --locale pt_BR
 - Portable structured command arguments, not shell command strings.
 - Strict structural and cross-field validation, including catalog-wide uniqueness.
 - PCManFM-Qt and Thunar backends; Dolphin and Nemo remain planned.
-- Runtime helpers will be implemented separately, with conservative filesystem behavior.
+- Allowlisted runtime helpers with conservative filesystem behavior.
 
 See [action format](docs/action-format.md), [architecture and roadmap](docs/architecture.md),
 [backend contract](docs/backends.md) and [catalog provenance](docs/provenance.md).
@@ -138,7 +156,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 The wheel includes the shipped action catalog and schema; source checkouts use
 the canonical top-level directories. Catalog definitions are not runtime
-executables. The two helper declarations are planned identifiers only.
+executables. Duplicate is implemented; Follow Symbolic Links remains a planned identifier.
 
 ## License
 

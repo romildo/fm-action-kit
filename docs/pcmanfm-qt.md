@@ -35,7 +35,7 @@ reported. Installation and ownership tracking belong to Phase 4.
 | Emacs Client | Same matching, new graphical frame in an Emacs server |
 | foot, GNOME Terminal, QTerminal, Terminology, Xfce Terminal | One directory or current directory background |
 | Disk Usage (Filelight) | One directory or current directory background |
-| Duplicate | Skipped: helper not implemented |
+| Duplicate | Skipped: unrestricted selection-only context cannot be observed |
 | Follow Symbolic Links | Skipped: helper and specific link matching not implemented |
 
 All bundled actions restrict schemes to `file;`. Each generated direct action
@@ -98,8 +98,10 @@ The adapter targets behavior verified in the libfm-qt 2.4.0 source:
   `%O` forces one execution when needed. No shell wrapper is introduced.
 - URI references and current-directory references distinct from the effective
   item are not supported. Exact symbolic link predicates, negated model
-  patterns, bracket glob expressions, and helper invocations are likewise
-  rejected. At most two independent executable checks can be represented
+  patterns and bracket glob expressions are likewise rejected. Registered
+  helper invocations can be rendered when their predicates are representable;
+  for example, a custom file-only Duplicate definition is safe, but the
+  bundled unrestricted one is not. At most two independent executable checks can be represented
   by the root and profile `TryExec` conditions.
 - English is the unqualified name and description; other locales are
   emitted as localized keys. Descriptions are stored in `Tooltip`, but

@@ -13,6 +13,7 @@ and [Thunar](thunar.md) (Phase 2.3).
 - `backends/desema.py`: reusable DES-EMA keyfile serialization.
 - `backends/pcmanfm_qt.py`: PCManFM-Qt-specific matching and rendering.
 - `backends/thunar.py`: aggregate UCA XML and guarded shell argument transport.
+- `runtime/`: allowlisted helper signatures, dispatcher and implemented operations.
 - `output.py`: explicit flat artifact output, separate from installation.
 
 The Phase 2.2.1 extension adds `target.paths` to schema version 1 and the
@@ -59,6 +60,15 @@ values or combinations cannot be rendered accurately.
 | Execution | Direct commands or available registered helper implementations |
 | Arguments | Faithful literal arguments, each semantic reference, and optional reference prefix |
 | Presentation | Localized label, description, localized description, icon; best effort with diagnostics |
+
+The packaged helper dispatcher `fm-action-kit` is an implicit executable
+dependency for helper definitions, counted with any explicitly declared
+executables. The first implemented helper, Duplicate, requires exactly one
+unprefixed `selection.path` reference and one file-scheme selection. Its
+compiler passes the full selection (`selection.paths` transport) to the
+one-path dispatcher, which refuses a multi-item invocation even if the
+native exact count predicate was bypassed. Unknown helper IDs and invalid
+signatures are rejected by the concrete adapters.
 
 The feature enumeration distinguishes singular and plural references as they
 must preserve different argument boundaries. In particular, `target.paths`
@@ -158,9 +168,11 @@ the contract does not write files, follow filesystem links, merge existing
 configurations, or execute actions. The separate Phase 2.2 writer checks
 flat destination paths and refuses existing files and symbolic links.
 
-The `generate` CLI selects a renderer by backend ID. Phase 2.3 integrates
-Thunar's runtime guards for local URI schemes and executable dependencies;
-other backends continue to use only their declared native predicates.
+The `generate` CLI selects a renderer by backend ID. Thunar integrates
+runtime guards for local URI schemes, executable dependencies and (only
+for Duplicate) selection-only context. The latter guard relies on the
+provider's working-directory contract; direct commands cannot use it.
+PCManFM-Qt continues to use only its declared native predicates.
 Such actions still have runtime-validation compatibility and warning
 diagnostics; checking at launch does not hide menu entries. Selective
 generation and `--strict` require all requested actions to be emitted,

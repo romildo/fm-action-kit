@@ -14,6 +14,7 @@ from .backends.thunar import ThunarBackend
 from .loader import Catalog, CatalogError, load_catalog
 from .model import Command
 from .output import OutputError, write_artifacts
+from .runtime import REGISTERED_HELPERS, add_helper_parsers
 
 _BACKENDS = {"pcmanfm-qt": PcmanfmQtBackend, "thunar": ThunarBackend}
 
@@ -41,11 +42,15 @@ def parser() -> argparse.ArgumentParser:
     generate.add_argument(
         "--strict", action="store_true", help="Fail without writing if any action is skipped"
     )
+    helper = sub.add_parser("run-helper", help="Execute a registered runtime helper")
+    add_helper_parsers(helper)
     return root
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "run-helper":
+        return args.helper_handler(args)
     try:
         catalog = load_catalog(args.catalog)
     except (CatalogError, OSError) as exc:
@@ -56,7 +61,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "list":
         print("ID\tTYPE\tNAME")
         for action in catalog.actions:
-            kind = "command" if isinstance(action.run, Command) else "helper (planned)"
+            if isinstance(action.run, Command):
+                kind = "command"
+            else:
+                kind = (
+                    "helper (available)" if action.run.name in REGISTERED_HELPERS
+                    else "helper (planned)"
+                )
             print(f"{action.id}\t{kind}\t{action.name.get(args.locale)}")
     elif args.command == "generate":
         return _generate(args, catalog)
