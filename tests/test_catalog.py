@@ -241,9 +241,8 @@ class CatalogAndCliTests(unittest.TestCase):
             self.assertIn("c.yaml", str(ctx.exception))
 
     def test_empty_catalog(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaisesRegex(CatalogError, "No YAML"):
-                load_catalog(Path(tmp))
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(CatalogError, "No YAML"):
+            load_catalog(Path(tmp))
 
     def test_nested_files_and_symlink_loop(self):
         with tempfile.TemporaryDirectory() as tmp:
