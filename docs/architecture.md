@@ -41,6 +41,20 @@ remain unsupported until their implementations exist. See
 [PCManFM-Qt generation](pcmanfm-qt.md) for source references, limitations
 and the outstanding desktop smoke tests.
 
+### Phase 2.2.1: generalized target paths and Emacs Client (implemented)
+
+Add the portable plural `target.paths` reference to schema version 1.
+Selection context expands to all selected local paths; background context
+expands to the current directory as one argument. Backends must explicitly
+declare support for this reference, independently of selection-only path
+references. This is an additive extension of the development schema.
+
+Generalize Emacs to accept multiple files and directories, including mixed
+selections, while retaining the directory background. Add a separate
+Emacs Client launcher with a new graphical frame, no wait, and automatic
+daemon startup when no server is available. The catalog now has twelve
+definitions, ten of which can be generated natively for PCManFM-Qt.
+
 ### Phase 2.3: Thunar adapter (planned)
 
 Implement Thunar XML generation using the common backend contract. Test

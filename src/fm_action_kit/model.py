@@ -26,10 +26,11 @@ class Reference(StrEnum):
     SELECTION_URIS = "selection.uris"
     CONTEXT_DIRECTORY = "context.directory"
     TARGET_DIRECTORY = "target.directory"
+    TARGET_PATHS = "target.paths"
 
     @property
     def plural(self) -> bool:
-        return self in (self.SELECTION_PATHS, self.SELECTION_URIS)
+        return self in (self.SELECTION_PATHS, self.SELECTION_URIS, self.TARGET_PATHS)
 
     @property
     def local(self) -> bool:

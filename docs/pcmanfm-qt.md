@@ -25,21 +25,48 @@ output directory for repeated runs. All destination collisions are checked
 before writing; unexpected I/O failures can leave partial output and are
 reported. Installation and ownership tracking belong to Phase 4.
 
-## Initial catalog
+## Bundled catalog
 
 | Action | Native output |
 | --- | --- |
 | Meld | Two or three files, or two or three directories |
 | VS Code diff | Exactly two files |
-| Emacs | One directory or current directory background |
+| Emacs | One or more files or directories, mixed selections, or current directory background |
+| Emacs Client | Same matching, new graphical frame in an Emacs server |
 | foot, GNOME Terminal, QTerminal, Terminology, Xfce Terminal | One directory or current directory background |
 | Disk Usage (Filelight) | One directory or current directory background |
 | Duplicate | Skipped: helper not implemented |
 | Follow Symbolic Links | Skipped: helper and specific link matching not implemented |
 
-All initial actions restrict schemes to `file;`. Each generated direct action
+All bundled actions restrict schemes to `file;`. Each generated direct action
 checks its required executable using `TryExec`. Its visibility therefore also
 depends on the application's availability in PCManFM-Qt's environment.
+
+### Emacs launchers
+
+Both actions use the Phase 2.2.1 `target.paths` reference. In the folder
+background, libfm-qt passes the displayed directory as its sole effective
+item, so the same plural field code works in either context.
+
+```ini
+# Open in Emacs
+Exec=emacs -- %F
+
+# Open in Emacs Client
+Exec=emacsclient --no-wait --create-frame --alternate-editor= %F
+```
+
+The first starts a separate Emacs process. The client requests a new
+graphical frame in an existing server, returns without waiting for editing
+to finish, and starts an Emacs daemon if it cannot find the default server.
+The client action checks both `emacsclient` and `emacs` with independent
+`TryExec` conditions. Graphical launching requires a usable display and
+GUI-capable Emacs build; the two checks only verify executable availability,
+not server or display readiness.
+
+See the GNU Emacs manual sections on
+[command-line arguments](https://www.gnu.org/software/emacs/manual/html_node/emacs/Emacs-Invocation.html)
+and [emacsclient options](https://www.gnu.org/software/emacs/manual/html_node/emacs/emacsclient-Options.html).
 
 ## Native semantics and limits
 
@@ -60,7 +87,8 @@ The adapter targets behavior verified in the libfm-qt 2.4.0 source:
   files and directories when both are alternatives.
 - Both selection and background menus check `TargetContext`.
   The background is represented by the current directory as one effective
-  item. `TargetLocation` is emitted as metadata, not relied upon as an
+  item. `target.paths` expands through `%F` in both contexts.
+  `TargetLocation` is emitted as metadata, not relied upon as an
   independent menu discriminator. Selection-only conditions that would also
   match the background, and background-only actions, are rejected.
 - The adapter emits `%f` and `%F` for local paths; libfm-qt quotes each
@@ -106,8 +134,15 @@ Remove only the generated files when the test is complete.
   and three, and VS Code only for two.
 - Repeat for directories: Meld should appear for two and three; VS Code
   should not appear. Neither should appear for mixed file/directory selections.
-- Open each terminal, Emacs and Filelight from one selected directory and
-  from the folder background. Both should use the intended directory.
+- Open each terminal and Filelight from one selected directory and from the
+  folder background. Both should use the intended directory.
+- Open each Emacs action from a single file, multiple files, multiple
+  directories, a mixed selection, and a directory background. Verify all
+  files and directory buffers are visited in a single invocation.
+- With an Emacs server running, confirm Emacs Client creates a new
+  graphical frame in that server. If no default server is running, starting
+  the client should start a daemon and create a frame. Avoid stopping any
+  existing editing session just to test the daemon-start case.
 - Check a local filename containing spaces, Unicode, apostrophes, a percent
   sign, or a leading hyphen. Paths must stay intact at invocation.
 - Verify that these local-only actions do not appear on a non-file scheme

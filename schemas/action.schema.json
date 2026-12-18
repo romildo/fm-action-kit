@@ -125,7 +125,7 @@
           "type": "object", "additionalProperties": false,
           "required": ["ref"],
           "properties": {
-            "ref": {"enum": ["selection.path", "selection.paths", "selection.uri", "selection.uris", "context.directory", "target.directory"]},
+            "ref": {"enum": ["selection.path", "selection.paths", "selection.uri", "selection.uris", "context.directory", "target.directory", "target.paths"]},
             "prefix": {"$ref": "#/$defs/nonempty"}
           }
         }

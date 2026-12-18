@@ -41,6 +41,7 @@ _NATIVE = frozenset({
     Feature.SELECTION_PATH,
     Feature.SELECTION_PATHS,
     Feature.TARGET_DIRECTORY,
+    Feature.TARGET_PATHS,
     Feature.PREFIXED_REFERENCE,
     Feature.LOCALIZED_NAME,
     Feature.DESCRIPTION,
@@ -52,6 +53,8 @@ _CODES = {
     Reference.SELECTION_PATH: "%f",
     Reference.SELECTION_PATHS: "%F",
     Reference.TARGET_DIRECTORY: "%f",
+    # The folder menu passes the displayed directory as its sole effective item.
+    Reference.TARGET_PATHS: "%F",
 }
 
 

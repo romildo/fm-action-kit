@@ -13,20 +13,21 @@ name:
   en: Open in Emacs
   pt_BR: Abrir no Emacs
 description:
-  en: Open a directory in Emacs
-  pt_BR: Abrir um diretório no Emacs
+  en: Open files and directories in Emacs
+  pt_BR: Abrir arquivos e diretórios no Emacs
 icon: emacs
 requires:
   executables: [emacs]
 match:
-  - count: 1
-    kind: directories
+  - count: {min: 1}
+    kind: any
     schemes: [file]
     contexts: [selection, background]
 run:
   argv:
     - emacs
-    - {ref: target.directory}
+    - "--"
+    - {ref: target.paths}
 ```
 
 ## Fields
@@ -88,9 +89,13 @@ implementations will be registered in Phase 3.
 | selection.uris | All selected URIs, one argument per item |
 | context.directory | Local directory currently displayed |
 | target.directory | Selected directory or background directory; requires exactly one directory in every clause |
+| target.paths | All selected local paths, one argument per item; in background context, the current directory as one argument |
 
-All selection references require selection-only clauses. Local path references
-require `[file]` schemes in every clause. The current directory must be
+All selection references require selection-only clauses. The `target.paths`
+reference instead addresses the effective items in either context, and is
+always plural even if only one item is present. It does not change the
+action's matching rules or menu exposure. Local path references (including
+`target.paths`) require `[file]` schemes in every clause. The current directory must be
 provided accurately by a backend; it is not interchangeable with a selected
 object's parent. A singular reference can declare a literal prefix:
 

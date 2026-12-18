@@ -174,6 +174,7 @@ run:
             ("selection.uris", Feature.SELECTION_URIS),
             ("context.directory", Feature.CONTEXT_DIRECTORY),
             ("target.directory", Feature.TARGET_DIRECTORY),
+            ("target.paths", Feature.TARGET_PATHS),
         ):
             with self.subTest(ref=ref):
                 action = load_action(f"""
@@ -230,6 +231,7 @@ class AssessmentTests(unittest.TestCase):
              "runtime_checks": {Feature.COUNT_EXACT}},
             {"backend_id": "example", "runtime_checks": {Feature.PREFIXED_REFERENCE}},
             {"backend_id": "example", "runtime_checks": {Feature.SELECTION_PATHS}},
+            {"backend_id": "example", "runtime_checks": {Feature.TARGET_PATHS}},
             {"backend_id": "example", "runtime_checks": {Feature.DIRECT_COMMAND}},
             {"backend_id": "example", "runtime_checks": {Feature.SELECTION_AND_BACKGROUND}},
             {"backend_id": "example", "native": {"unknown-feature"}},
@@ -242,6 +244,20 @@ class AssessmentTests(unittest.TestCase):
         result = assess_action(action, BackendCapabilities("example", native=features(action)))
         self.assertEqual(result.diagnostics, ())
         self.assertIs(result.compatibility, Compatibility.NATIVE)
+
+    def test_target_paths_requires_distinct_native_capability(self):
+        action = load_catalog().get("open-in-emacs")
+        self.assertIn(Feature.TARGET_PATHS, features(action, essential_only=True))
+        self.assertIn(Feature.SELECTION_AND_BACKGROUND, features(action))
+        self.assertNotIn(Feature.SELECTION_PATHS, features(action))
+        available = features(action) - {Feature.TARGET_PATHS} | {
+            Feature.SELECTION_PATHS, Feature.TARGET_DIRECTORY,
+        }
+        result = TestBackend(BackendCapabilities("example", native=available)).generate([action])
+        self.assertEqual(result.artifacts, ())
+        self.assertEqual(result.skipped_action_ids, ("open-in-emacs",))
+        self.assertIs(result.assessments[0].compatibility, Compatibility.UNSUPPORTED)
+        self.assertEqual(result.assessments[0].diagnostics[0].feature, Feature.TARGET_PATHS)
 
     def test_missing_presentation_warns_but_allows(self):
         action = load_catalog().get("meld")

@@ -1,0 +1,29 @@
+schema_version: 1
+id: open-in-emacsclient
+name:
+  en: Open in Emacs Client
+  pt_BR: Abrir no cliente Emacs
+description:
+  en: Open files and directories in a new Emacs server frame
+  pt_BR: Abrir arquivos e diretórios em um novo frame do servidor Emacs
+icon: emacs
+requires:
+  executables:
+  - emacsclient
+  - emacs
+match:
+- count:
+    min: 1
+  kind: any
+  schemes:
+  - file
+  contexts:
+  - selection
+  - background
+run:
+  argv:
+  - emacsclient
+  - --no-wait
+  - --create-frame
+  - --alternate-editor=
+  - ref: target.paths
