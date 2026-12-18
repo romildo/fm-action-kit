@@ -13,7 +13,8 @@ interface. Phase 2.2 adds the first concrete adapter, [PCManFM-Qt](pcmanfm-qt.md
 - `backends/pcmanfm_qt.py`: PCManFM-Qt-specific matching and rendering.
 - `output.py`: explicit flat artifact output, separate from installation.
 
-The YAML schema and normalized action model are unchanged. The public API is
+The Phase 2.2.1 extension adds `target.paths` to schema version 1 and the
+normalized action model. The public API is
 exported from `fm_action_kit.backends`.
 
 ## Capability declarations
@@ -58,7 +59,11 @@ values or combinations cannot be rendered accurately.
 | Presentation | Localized label, description, localized description, icon; best effort with diagnostics |
 
 The feature enumeration distinguishes singular and plural references as they
-must preserve different argument boundaries.
+must preserve different argument boundaries. In particular, `target.paths`
+is distinct from `selection.paths`: a backend declaring
+`Feature.TARGET_PATHS` must transport all effective local items, including
+the current directory as a single argument from the background. This
+transport capability cannot be supplied by a runtime predicate guard.
 
 A selection-only clause can implicitly exclude background invocation: the
 action model defines background as one effective directory. If kind excludes

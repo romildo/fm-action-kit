@@ -2,7 +2,7 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 2.2 PCManFM-Qt generator (`0.1.0.dev2`). This development
+**Status:** Phase 2.2.1 generalized targets (`0.1.0.dev3`). This development
 snapshot validates and lists definitions and generates native DES-EMA action
 files for PCManFM-Qt. Thunar, runtime helpers and installation remain planned.
 
@@ -32,7 +32,7 @@ fm-action-kit validate --catalog ./my-actions
 fm-action-kit generate --backend pcmanfm-qt --output ./generated/pcmanfm-qt
 ```
 
-The bundled catalog generates nine native actions and reports two skipped
+The bundled catalog generates ten native actions and reports two skipped
 planned helpers (Duplicate and Follow Symbolic Links). Use a fresh output
 directory; generation does not overwrite files, install actions, or run any
 of the catalog commands.
@@ -43,6 +43,11 @@ To export specific actions:
 fm-action-kit generate --backend pcmanfm-qt --output ./generated/diff \
   --action meld --action vscode-diff
 ```
+
+Emacs and Emacs Client can open any nonempty selection of local paths or
+the current directory from the folder background. Emacs starts a new
+process; Emacs Client creates a new graphical frame in a server and starts
+a daemon if needed.
 
 An explicit action list or `--strict` requires every requested action to be
 compatible before creating files. See [PCManFM-Qt generation](docs/pcmanfm-qt.md)

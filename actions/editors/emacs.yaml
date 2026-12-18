@@ -4,15 +4,16 @@ name:
   en: Open in Emacs
   pt_BR: Abrir no Emacs
 description:
-  en: Open a directory in Emacs
-  pt_BR: Abrir um diretório no Emacs
+  en: Open files and directories in Emacs
+  pt_BR: Abrir arquivos e diretórios no Emacs
 icon: emacs
 requires:
   executables:
   - emacs
 match:
-- count: 1
-  kind: directories
+- count:
+    min: 1
+  kind: any
   schemes:
   - file
   contexts:
@@ -21,4 +22,5 @@ match:
 run:
   argv:
   - emacs
-  - ref: target.directory
+  - "--"
+  - ref: target.paths

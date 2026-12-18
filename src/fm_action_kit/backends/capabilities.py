@@ -49,6 +49,7 @@ class Feature(StrEnum):
     SELECTION_URIS = "selection.uris"
     CONTEXT_DIRECTORY = "context.directory"
     TARGET_DIRECTORY = "target.directory"
+    TARGET_PATHS = "target.paths"
     PREFIXED_REFERENCE = "prefixed-reference"
 
     # Presentation is best effort, with explicit diagnostics on loss.
@@ -138,6 +139,7 @@ _REFERENCE_FEATURE = {
     Reference.SELECTION_URIS: Feature.SELECTION_URIS,
     Reference.CONTEXT_DIRECTORY: Feature.CONTEXT_DIRECTORY,
     Reference.TARGET_DIRECTORY: Feature.TARGET_DIRECTORY,
+    Reference.TARGET_PATHS: Feature.TARGET_PATHS,
 }
 
 
