@@ -2,8 +2,10 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 1 foundation (`0.1.0.dev0`). This development snapshot validates
-and lists definitions; it does not generate, install or execute actions yet.
+**Status:** Phase 2.1 backend contract (`0.1.0.dev1`). This development snapshot
+validates and lists definitions, and implements the common backend capability
+and generation interface. Concrete native generators and action installation
+or execution are not yet available.
 
 ## Getting started
 
@@ -45,8 +47,8 @@ PYTHONPATH=src python -m fm_action_kit list --locale pt_BR
 - Native backends planned for PCManFM-Qt and Thunar first; Dolphin and Nemo later.
 - Runtime helpers will be implemented separately, with conservative filesystem behavior.
 
-See [action format](docs/action-format.md), [architecture and roadmap](docs/architecture.md)
-and [catalog provenance](docs/provenance.md).
+See [action format](docs/action-format.md), [architecture and roadmap](docs/architecture.md),
+[backend contract](docs/backends.md) and [catalog provenance](docs/provenance.md).
 
 ## Development
 
