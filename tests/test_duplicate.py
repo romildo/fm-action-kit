@@ -138,10 +138,12 @@ class DuplicateOperationTests(unittest.TestCase):
         (sub / "content").write_text("data")
         sub.chmod(0o550)
         self.addCleanup(lambda: sub.chmod(0o700))
-        with patch("fm_action_kit.runtime.duplicate._rename_noreplace",
-                   side_effect=OSError(errno.EOPNOTSUPP, "unsupported")):
-            with self.assertRaises(OSError):
-                duplicate(source)
+        with (
+            patch("fm_action_kit.runtime.duplicate._rename_noreplace",
+                  side_effect=OSError(errno.EOPNOTSUPP, "unsupported")),
+            self.assertRaises(OSError),
+        ):
+            duplicate(source)
         self.assertEqual(list(self.root.iterdir()), [source])
 
     def test_atomic_publication_handles_late_collision(self):
@@ -194,9 +196,11 @@ class DuplicateOperationTests(unittest.TestCase):
             copyfileobj(reader, writer)
             source.write_bytes(b"changed")
 
-        with patch("fm_action_kit.runtime.duplicate.shutil.copyfileobj", side_effect=modify):
-            with self.assertRaisesRegex(DuplicateError, "changed"):
-                duplicate(source)
+        with (
+            patch("fm_action_kit.runtime.duplicate.shutil.copyfileobj", side_effect=modify),
+            self.assertRaisesRegex(DuplicateError, "changed"),
+        ):
+            duplicate(source)
         self.assertEqual(list(self.root.iterdir()), [source])
 
 
