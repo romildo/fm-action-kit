@@ -127,7 +127,7 @@ class ModelTests(unittest.TestCase):
 
     def test_bundled_catalog(self):
         catalog = load_catalog()
-        self.assertEqual(len(catalog.actions), 12)
+        self.assertEqual(len(catalog.actions), 14)
         ids = [a.id for a in catalog.actions]
         self.assertEqual(ids, sorted(set(ids)))
         meld = catalog.get("meld")
@@ -310,7 +310,7 @@ class CatalogAndCliTests(unittest.TestCase):
         output = io.StringIO()
         with redirect_stdout(output):
             self.assertEqual(main(["validate"]), 0)
-        self.assertIn("Validated 12 action(s)", output.getvalue())
+        self.assertIn("Validated 14 action(s)", output.getvalue())
 
     def test_cli_locale(self):
         output = io.StringIO()

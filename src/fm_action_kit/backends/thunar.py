@@ -47,6 +47,7 @@ _NATIVE = frozenset({
     Feature.KIND_DIRECTORIES,
     Feature.KIND_ANY,
     Feature.FILENAME_PATTERNS,
+    Feature.MIME_WILDCARDS,
     Feature.DIRECT_COMMAND,
     Feature.HELPER_COMMAND,
     Feature.LITERAL_ARGUMENTS,
@@ -141,12 +142,19 @@ def _count_range(clause: MatchClause) -> str:
     return f"{lo}-{hi}"
 
 
+def _clause_types(clause: MatchClause) -> tuple[str, ...]:
+    # Source-verified mapping in Thunar 4.20.6's types_from_mime_type.
+    if clause.kind is Kind.FILES and clause.mime_types == ("image/*",):
+        return ("image-files",)
+    return _TYPES[clause.kind]
+
+
 def _disjoint(a: MatchClause, b: MatchClause) -> bool:
     # Only prove disjointness from types and counts. Do not guess whether
     # arbitrary glob patterns are disjoint.
     if (
         a.kind in _TYPES and b.kind in _TYPES
-        and not set(_TYPES[a.kind]).intersection(_TYPES[b.kind])
+        and not set(_clause_types(a)).intersection(_clause_types(b))
     ):
         return True
     return (
@@ -206,6 +214,13 @@ class ThunarBackend(Backend):
             )
         for i, clause in enumerate(action.match):
             path = f"/match/{i}"
+            if clause.mime_types and not (
+                clause.kind is Kind.FILES and clause.mime_types == ("image/*",)
+            ):
+                yield _constraint(
+                    f"{path}/mime_types", "Thunar supports only the image/* wildcard on files",
+                    Feature.MIME_WILDCARDS,
+                )
             if max(clause.count.minimum, clause.count.maximum or 0) > _MAX_COUNT:
                 yield _constraint(
                     f"{path}/count", "Selection count exceeds Thunar's integer range",
@@ -244,7 +259,7 @@ class ThunarBackend(Backend):
                     _localized(entry, "description", action.description)
                 ET.SubElement(entry, "range").text = _count_range(clause)
                 ET.SubElement(entry, "patterns").text = ";".join(clause.patterns) or "*"
-                for tag in _TYPES[clause.kind]:
+                for tag in _clause_types(clause):
                     ET.SubElement(entry, tag)
         ET.indent(root, space="  ")
         content = '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(

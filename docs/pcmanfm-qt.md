@@ -37,6 +37,7 @@ reported. Installation and ownership tracking belong to Phase 4.
 | Disk Usage (Filelight) | One directory or current directory background |
 | Duplicate | Skipped: unrestricted selection-only context cannot be observed |
 | Follow Symbolic Links | Guarded: one or more symbolic links, including a directory-link background |
+| Join Images Vertically / Horizontally | 2–128 local files with image/* MIME type; require magick |
 
 All bundled actions restrict schemes to `file;`. Each generated direct action
 checks its required executable using `TryExec`. Its visibility therefore also
@@ -152,6 +153,9 @@ Remove only the generated files when the test is complete.
   existing editing session just to test the daemon-start case.
 - Check a local filename containing spaces, Unicode, apostrophes, a percent
   sign, or a leading hyphen. Paths must stay intact at invocation.
+- Select two or more local images; both Join Images actions should appear.
+  Verify that a single image, directory background or mixed image/non-image
+  selection fails matching and that output is timestamped and naturally ordered.
 - Select one or more symbolic links; Follow Symbolic Links should appear
   only when all effective items are links. Try a link to a directory, a
   regular file mixed with links, an ordinary folder background, and a

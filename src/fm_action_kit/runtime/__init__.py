@@ -9,6 +9,15 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from ..model import Action, Command, Context, Helper, Kind, RefArgument, Reference
+from .append_images import (
+    ALIGNMENTS,
+    DIRECTIONS,
+    IMAGE_CLIENT,
+    MAX_IMAGES,
+    ORDERS,
+    AppendImagesError,
+    append_images,
+)
 from .duplicate import DEFAULT_NAMING, NAMING_STRATEGIES, DuplicateError
 from .duplicate import duplicate as duplicate_item
 from .follow_symlink import DBUS_CLIENT, FollowSymlinkError, follow_symlinks
@@ -107,9 +116,56 @@ def _run_follow_symlink(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compile_append_images(action: Action, run: Helper, selection_parent_cwd: bool) -> Command:
+    if (
+        len(run.args) != 2 or run.args[0] not in DIRECTIONS
+        or run.args[1] != RefArgument(Reference.SELECTION_PATHS)
+    ):
+        raise HelperDefinitionError("Append Images requires a direction and unprefixed selection.paths")
+    if any(
+        c.kind is not Kind.FILES or c.contexts != (Context.SELECTION,)
+        or c.schemes != ("file",) or c.mime_types != ("image/*",)
+        or c.count.minimum < 2 or c.count.maximum is None or c.count.maximum > MAX_IMAGES
+        for c in action.match
+    ):
+        raise HelperDefinitionError("Append Images requires 2 to 128 selected local images")
+    return Command(EXECUTABLE, ("run-helper", run.name, "--direction", run.args[0],
+                                "--order", "natural", "--", run.args[1]))
+
+
+def _configure_append_images(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--direction", choices=DIRECTIONS, default="vertical")
+    parser.add_argument("--align", choices=ALIGNMENTS, default="start")
+    parser.add_argument("--order", choices=ORDERS, default="input")
+    parser.add_argument("--background", default="none")
+    parser.add_argument("--output", help="Explicit output file; otherwise timestamped PNG")
+    parser.add_argument("paths", nargs="+", help="Local static raster image paths")
+
+
+def _run_append_images(args: argparse.Namespace) -> int:
+    try:
+        result = append_images(
+            args.paths, direction=args.direction, align=args.align, order=args.order,
+            background=args.background, output=args.output,
+        )
+    except (AppendImagesError, OSError) as exc:
+        print(f"fm-action-kit: append-images: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("fm-action-kit: append-images: interrupted", file=sys.stderr)
+        return 130
+    print(result)
+    return 0
+
+
 # A new runtime helper must supply its own compiler, parser and handler;
 # merely naming a helper in YAML cannot invoke a program or import a module.
 REGISTERED_HELPERS = MappingProxyType({
+    "append-images": HelperSpec(
+        "Join static raster images vertically or horizontally",
+        _compile_append_images, _configure_append_images, _run_append_images,
+        (), executables=(IMAGE_CLIENT,),
+    ),
     "duplicate": HelperSpec(
         "Create a timestamped or numbered sibling copy of one local item",
         _compile_duplicate, _configure_duplicate, _run_duplicate,

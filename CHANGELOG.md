@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.0.dev7] — Phase 3.3
+
+- Register Append Images and two localized vertical/horizontal join actions.
+- Use ImageMagick 7 with natural GUI filename ordering, input-order CLI,
+  transparent padding, alignment, and timestamped PNG or explicit output.
+- Decode only supported static rasters from bounded private snapshots,
+  validate dimensions and publish the completed image without replacing
+  existing paths. Reject animated and multi-page images.
+- Map the native Thunar image/* file predicate to image-files; keep
+  unsupported MIME combinations rejected.
+- Add ImageMagick to the development shell, CI, and real image/argv tests.
+
+Thunar generates fourteen logical actions (fifteen UCA entries); PCManFM-Qt
+generates thirteen bundled actions (Duplicate remains skipped).
+
 ## [0.1.0.dev6] — Phase 3.2
 
 - Add the registered Follow Symbolic Links helper: strict resolution, URI

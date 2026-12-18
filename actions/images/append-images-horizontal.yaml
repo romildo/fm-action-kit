@@ -1,0 +1,23 @@
+schema_version: 1
+id: append-images-horizontal
+name:
+  en: Join Images Horizontally
+  pt_BR: Unir imagens horizontalmente
+description:
+  en: Join selected images horizontally in natural filename order
+  pt_BR: Unir imagens selecionadas horizontalmente em ordem natural dos nomes
+icon: image-x-generic
+match:
+- count:
+    min: 2
+    max: 128
+  kind: files
+  schemes:
+  - file
+  mime_types:
+  - image/*
+run:
+  helper: append-images
+  args:
+  - horizontal
+  - ref: selection.paths

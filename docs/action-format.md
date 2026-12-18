@@ -81,7 +81,7 @@ absolute path. Subsequent values are strings or reference objects; no implicit
 shell interpretation or environment expansion occurs. Empty literal arguments
 are allowed. A helper uses `run.helper` and an optional `run.args` array,
 rather than `argv`. Helper names are validated syntactically in Phase 1;
-implementations are allowlisted in Phase 3. Duplicate and Follow Symbolic Links are available; other
+implementations are allowlisted in Phase 3. Duplicate, Follow Symbolic Links and Append Images are available; other
 helper names remain unsupported until registered. See [runtime helpers](runtime-helpers.md).
 
 | Ref | Meaning |

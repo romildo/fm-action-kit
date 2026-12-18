@@ -7,6 +7,7 @@ import itertools
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -64,18 +65,29 @@ class ThunarXmlTests(unittest.TestCase):
         result = backend.generate(catalog)
         self.assertEqual(result, backend.generate(reversed(catalog)))
         self.assertEqual(result.skipped_action_ids, ())
-        self.assertEqual(len(result.generated_action_ids), 12)
+        self.assertEqual(len(result.generated_action_ids), 14)
         self.assertEqual(len(result.artifacts), 1)
         self.assertEqual(result.artifacts[0].path, "uca.xml")
         root = ET.fromstring(result.artifacts[0].content)
         self.assertEqual(root.tag, "actions")
         ids = [e.findtext("unique-id") for e in root]
-        self.assertEqual(len(ids), 13)
-        self.assertEqual(len(set(ids)), 13)
+        self.assertEqual(len(ids), 15)
+        self.assertEqual(len(set(ids)), 15)
         self.assertTrue(all(a.compatibility is Compatibility.RUNTIME_VALIDATION
                             for a in result.assessments if a.action_id in result.generated_action_ids))
         self.assertFalse(any(d.code is DiagnosticCode.RUNTIME_GENERATION_DEFERRED
                              for a in result.assessments for d in a.diagnostics))
+
+    def test_append_images_filter_and_command(self):
+        for direction in ("vertical", "horizontal"):
+            entry, = entries(load_catalog().get(f"append-images-{direction}"))
+            self.assertEqual(entry_types(entry), {"image-files"})
+            self.assertEqual(entry.findtext("range"), "2-128")
+            self.assertIn(f"append-images --direction {direction} --order natural -- %F",
+                          entry.findtext("command"))
+            self.assertTrue(matches(entry, ["image-files", "image-files"]))
+            self.assertFalse(matches(entry, ["image-files"]))
+            self.assertFalse(matches(entry, ["image-files", "text-files"]))
 
     def test_meld_homogeneous_two_or_three_items_only(self):
         actions = entries(load_catalog().get("meld"))
@@ -142,7 +154,7 @@ class ThunarXmlTests(unittest.TestCase):
             [{"kind": "directories", "count": 1, "contexts": ["background"]}],
             [{"kind": "symlinks", "count": 1}],
             [{"kind": "files", "count": 1, "mime_types": ["text/plain"]}],
-            [{"kind": "files", "count": 1, "mime_types": ["image/*"]}],
+            [{"kind": "files", "count": 1, "mime_types": ["audio/*"]}],
             [{"kind": "files", "count": 1, "schemes": ["file", "sftp"]}],
             [{"kind": "files", "count": 2**31}],
             [{"kind": "files", "count": 1}, {"kind": "files", "count": {"min": 1}}],
@@ -307,6 +319,35 @@ class ThunarShellTests(unittest.TestCase):
         self.assertIn(b"non-file URI refused", remote.stderr)
         self.assertEqual(set(self.root.iterdir()), before)
 
+    def test_append_images_actual_dispatch_and_guards(self):
+        executable = shutil.which("magick")
+        if executable is None:
+            self.skipTest("ImageMagick unavailable")
+        self.install_dispatcher()
+        (self.bin / "magick").symlink_to(executable)
+        action = load_catalog().get("append-images-horizontal")
+        for path, color in zip(self.paths, ("red", "blue"), strict=True):
+            path.write_bytes(subprocess.check_output([
+                executable, "-size", "2x1", f"xc:{color}", "PNG:-",
+            ]))
+        result = self.run_action(action)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        candidate = Path(os.fsdecode(result.stdout).rstrip("\n"))
+        self.assertEqual(candidate.parent, self.root)
+        self.assertEqual(subprocess.check_output(
+            [executable, "identify", "-format", "%wx%h", "-"], input=candidate.read_bytes(),
+        ), b"4x1")
+        previous = set(self.root.iterdir())
+        remote = self.run_action(action, uris=[self.uris[0], "sftp://host/image.png"])
+        self.assertEqual(remote.returncode, 1)
+        self.assertIn(b"non-file URI refused", remote.stderr)
+        self.assertEqual(set(self.root.iterdir()), previous)
+        (self.bin / "magick").unlink()
+        missing = self.run_action(action)
+        self.assertEqual(missing.returncode, 127)
+        self.assertIn(b"magick", missing.stderr)
+        self.assertEqual(set(self.root.iterdir()), previous)
+
     def test_follow_symlink_actual_dispatch_and_guards(self):
         self.install_dispatcher()
         gdbus = self.bin / "gdbus"
@@ -429,10 +470,10 @@ class ThunarCliTests(unittest.TestCase):
             code, stdout, stderr = self.invoke(output)
             self.assertEqual(code, 0)
             self.assertIn("Generated 1 file(s)", stdout)
-            self.assertIn("Included 12 action(s)", stdout)
+            self.assertIn("Included 14 action(s)", stdout)
             self.assertNotIn("Skipped:", stderr)
             original = (output / "uca.xml").read_bytes()
-            self.assertEqual(len(ET.fromstring(original)), 13)
+            self.assertEqual(len(ET.fromstring(original)), 15)
             code, _, stderr = self.invoke(output, "--action", "meld")
             self.assertEqual(code, 1)
             self.assertIn("Refusing to overwrite", stderr)
@@ -449,7 +490,7 @@ class ThunarCliTests(unittest.TestCase):
             output = Path(tmp) / "all"
             code, _, stderr = self.invoke(output, "--strict")
             self.assertEqual(code, 0, stderr)
-            self.assertEqual(len(ET.parse(output / "uca.xml").getroot()), 13)
+            self.assertEqual(len(ET.parse(output / "uca.xml").getroot()), 15)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ pkgs.mkShell {
     pkgs.ruff
     pkgs.git
     pkgs.glib.bin # gdbus for Follow Symbolic Links
+    pkgs.imagemagick # magick for Join Images
   ];
 
   # Import the live checkout rather than a copy in the Nix store.
