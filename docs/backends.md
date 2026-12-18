@@ -62,8 +62,8 @@ values or combinations cannot be rendered accurately.
 | Presentation | Localized label, description, localized description, icon; best effort with diagnostics |
 
 The packaged helper dispatcher `fm-action-kit` is an implicit executable
-dependency for helper definitions, counted with any explicitly declared
-executables. The first implemented helper, Duplicate, requires exactly one
+dependency for helper definitions, counted with any registered helper-specific
+and explicitly declared executables (for example, `gdbus` for Follow Symbolic Links). The first implemented helper, Duplicate, requires exactly one
 unprefixed `selection.path` reference and one file-scheme selection. Its
 compiler passes the full selection (`selection.paths` transport) to the
 one-path dispatcher, which refuses a multi-item invocation even if the
@@ -79,12 +79,14 @@ transport capability cannot be supplied by a runtime predicate guard.
 
 A selection-only clause can implicitly exclude background invocation: the
 action model defines background as one effective directory. If kind excludes
-directories or count excludes one, the clause needs selection exposure
+ordinary directories or count excludes one, the clause needs selection exposure
 (`SELECTION_CONTEXT`) but not an explicit selection-only discriminator
 (`SELECTION_ONLY`). This inference is valid only if the adapter faithfully
 represents the count and kind semantics of the effective background item.
 For example, Meld's two- or three-item clauses exclude directory background,
 whereas a single-item duplication clause cannot rely on that inference.
+A single symbolic link also needs a context discriminator because the
+current folder may itself be addressed through a directory symlink.
 
 Runtime-checkable features are limited to predicates, not missing command or
 argument transports or missing menu exposure. A backend declaring a runtime

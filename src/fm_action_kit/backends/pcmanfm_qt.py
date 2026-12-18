@@ -7,7 +7,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from ..model import Action, Command, Context, Kind, MatchClause, RefArgument, Reference
-from ..runtime import HelperDefinitionError, compile_helper, execution_dependencies
+from ..runtime import (
+    REGISTERED_HELPERS,
+    HelperDefinitionError,
+    compile_helper,
+    execution_dependencies,
+)
 from .base import Artifact, Backend, BackendError
 from .capabilities import BackendCapabilities, Compatibility, Feature
 from .desema import Value, literal_percent, localized_fields, serialize_action
@@ -50,6 +55,15 @@ _NATIVE = frozenset({
     Feature.LOCALIZED_DESCRIPTION,
     Feature.ICON,
 })
+
+# libfm-qt executes ShowIfTrue through system() after native matching.
+# %F expands to individually shell-quoted complete local paths.
+# This is a cheap menu-time check; the helper revalidates before revealing.
+_LINK_VISIBILITY = (
+    'set -- %F; [ "$#" -gt 0 ] || exit 1; '
+    'for _path do [ -L "$_path" ] || exit 1; done'
+)
+_GUARDED = frozenset({Feature.KIND_SYMLINKS})
 
 _CODES = {
     Reference.SELECTION_PATH: "%f",
@@ -158,7 +172,10 @@ class PcmanfmQtBackend(Backend):
     """Source-verified capabilities for libfm-qt 2.4.0, not the whole DES-EMA draft."""
 
     def __init__(self) -> None:
-        super().__init__(BackendCapabilities("pcmanfm-qt", native=_NATIVE))
+        super().__init__(
+            BackendCapabilities("pcmanfm-qt", native=_NATIVE, runtime_checks=_GUARDED),
+            implemented_runtime_checks=_GUARDED,
+        )
 
     def additional_diagnostics(self, action: Action) -> Iterable[Diagnostic]:
         try:
@@ -174,6 +191,14 @@ class PcmanfmQtBackend(Backend):
             yield _constraint(
                 "/requires/executables", "At most two independent TryExec checks are representable",
                 Feature.MULTIPLE_DEPENDENCIES,
+            )
+        spec = None if isinstance(action.run, Command) else REGISTERED_HELPERS.get(action.run.name)
+        if any(c.kind is Kind.SYMLINKS for c in action.match) and (
+            spec is None or not spec.symlink_kind_guard
+        ):
+            yield _constraint(
+                "/match", "Symlink kind validation requires a registered link-aware helper",
+                Feature.KIND_SYMLINKS,
             )
         all_files = all(c.kind is Kind.FILES for c in action.match)
         for index, clause in enumerate(action.match):
@@ -260,6 +285,8 @@ class PcmanfmQtBackend(Backend):
             }
             if "Schemes" not in entry:
                 fields["Schemes"] = clause.schemes
+            if clause.kind is Kind.SYMLINKS:
+                fields["ShowIfTrue"] = _LINK_VISIBILITY
             if clause.patterns:
                 fields["Basenames"] = clause.patterns
                 fields["Matchcase"] = True

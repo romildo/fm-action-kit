@@ -36,7 +36,7 @@ reported. Installation and ownership tracking belong to Phase 4.
 | foot, GNOME Terminal, QTerminal, Terminology, Xfce Terminal | One directory or current directory background |
 | Disk Usage (Filelight) | One directory or current directory background |
 | Duplicate | Skipped: unrestricted selection-only context cannot be observed |
-| Follow Symbolic Links | Skipped: helper and specific link matching not implemented |
+| Follow Symbolic Links | Guarded: one or more symbolic links, including a directory-link background |
 
 All bundled actions restrict schemes to `file;`. Each generated direct action
 checks its required executable using `TryExec`. Its visibility therefore also
@@ -83,7 +83,7 @@ The adapter targets behavior verified in the libfm-qt 2.4.0 source:
 - `all/allfiles` uses libfm-qt's non-directory classification.
   `all/all;!all/allfiles;` is the corresponding all-directories condition,
   including items classified as directories by libfm-qt. Explicit symbolic
-  link matching is not available. The adapter uses separate profiles for
+  link matching is not available as a native MIME predicate. The adapter uses separate profiles for
   files and directories when both are alternatives.
 - Both selection and background menus check `TargetContext`.
   The background is represented by the current directory as one effective
@@ -97,8 +97,13 @@ The adapter targets behavior verified in the libfm-qt 2.4.0 source:
   adjoin a singular field code without splitting the resulting argument.
   `%O` forces one execution when needed. No shell wrapper is introduced.
 - URI references and current-directory references distinct from the effective
-  item are not supported. Exact symbolic link predicates, negated model
-  patterns and bracket glob expressions are likewise rejected. Registered
+  item are not supported. Exact symbolic link predicates for arbitrary commands, negated model
+  patterns and bracket glob expressions are likewise rejected. For a
+  registered link-aware helper, `ShowIfTrue` checks every effective path
+  at menu time and the helper revalidates at execution. The bundled Follow
+  Symbolic Links definition permits both selection and directory-link
+  background explicitly; a custom selection-only variant must require
+  multiple items. See [Runtime helpers](runtime-helpers.md). Registered
   helper invocations can be rendered when their predicates are representable;
   for example, a custom file-only Duplicate definition is safe, but the
   bundled unrestricted one is not. At most two independent executable checks can be represented
@@ -147,6 +152,11 @@ Remove only the generated files when the test is complete.
   existing editing session just to test the daemon-start case.
 - Check a local filename containing spaces, Unicode, apostrophes, a percent
   sign, or a leading hyphen. Paths must stay intact at invocation.
+- Select one or more symbolic links; Follow Symbolic Links should appear
+  only when all effective items are links. Try a link to a directory, a
+  regular file mixed with links, an ordinary folder background, and a
+  directory-link background. The latter is allowed if the manager retains
+  the link path. Dangling and cyclic links fail at execution.
 - Verify that these local-only actions do not appear on a non-file scheme
   such as Trash or SFTP, and that unavailable executables hide their actions.
 - Verify labels and icons with English and Brazilian Portuguese locales.

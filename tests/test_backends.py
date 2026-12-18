@@ -128,7 +128,7 @@ class RequirementTests(unittest.TestCase):
         action = demo_action()
         for kind, count in (
             (Kind.FILES, SelectionCount(1, 1)),
-            (Kind.SYMLINKS, SelectionCount(1, None)),
+            (Kind.SYMLINKS, SelectionCount(2, None)),
             (Kind.DIRECTORIES, SelectionCount(2, 3)),
             (Kind.ANY, SelectionCount(2, None)),
         ):
@@ -138,6 +138,10 @@ class RequirementTests(unittest.TestCase):
                 self.assertIn(Feature.SELECTION_CONTEXT, features(adjusted))
                 self.assertNotIn(Feature.SELECTION_ONLY, features(adjusted))
         self.assertIn(Feature.SELECTION_ONLY, features(load_catalog().get("duplicate")))
+        follow = load_catalog().get("follow-symlink")
+        self.assertIn(Feature.SELECTION_AND_BACKGROUND, features(follow))
+        selected = replace(follow, match=(replace(follow.match[0], contexts=(Context.SELECTION,)),))
+        self.assertIn(Feature.SELECTION_ONLY, features(selected))
 
     def test_terminal_prefix_and_directory_reference(self):
         action = load_catalog().get("open-in-qterminal")

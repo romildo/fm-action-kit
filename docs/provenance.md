@@ -13,8 +13,9 @@ requirements and the supplied PCManFM-Qt action collection, the Thunar
 - Disk Usage launches Filelight and uses a corresponding icon.
 - Duplicate is implemented independently in Python in Phase 3.1, retaining
   numbered naming as an option, defaulting to local timestamps, and preserving
-  link-object behavior. Follow
-  Symbolic Links remains a declarative, planned helper call.
+  link-object behavior. Follow Symbolic Links is implemented independently
+  in Phase 3.2, retaining the intention of revealing final targets while
+  using typed D-Bus arguments and properly encoded URIs.
 
 The original scripts and legacy desktop entry source files are not
 redistributed. References supplied in comments include the PCManFM-Qt

@@ -91,7 +91,7 @@ Atomic publication is not a guarantee of crash durability (`fsync` is
 not performed), a coherent snapshot of a changing source tree, protection
 against a malicious same-user writer, or support for all mounted filesystems.
 
-## File-manager integration
+## Duplicate file-manager integration
 
 The registry recognizes exactly the `duplicate` helper signature with
 one unprefixed `selection.path` argument, a count of one, selection-only
@@ -149,7 +149,7 @@ name to distinguish it). Generate that catalog via `--catalog` and
 the backend's native count/scheme/type filters, without the Thunar-specific
 working-directory check. The bundled definition is not silently narrowed.
 
-## Manual tests
+## Duplicate manual tests
 
 Use a temporary test directory. In a development shell:
 
@@ -184,5 +184,103 @@ created. Check a dangling link if it is exposed by Thunar, and verify that
 a two-item selection does not offer the action. Do not replace an existing
 `uca.xml` just to test this generated entry.
 
-Follow Symbolic Links and Append Images are planned for subsequent
-Phase 3 increments.
+## Follow Symbolic Links (Phase 3.2)
+
+```sh
+fm-action-kit run-helper follow-symlink -- "./link with spaces" "./another-link"
+```
+
+This helper requires one or more actual symbolic link objects. It follows
+their complete chains, including relative links interpreted from the link's
+parent, without lexically collapsing parent components across symlinks.
+It rejects missing or dangling links, cycles, ordinary files and directories,
+and invalid final components (root, dot or dot-dot). Trailing slashes on
+input link names are stripped. If even one item is invalid, no D-Bus
+request is sent. Repeated targets are deduplicated in first-occurrence order.
+
+The helper sends one `org.freedesktop.FileManager1.ShowItems` request over the
+session bus. It uses `gdbus call` with an explicitly typed array of strings
+(`as`) containing percent-encoded local file URIs and an empty startup ID
+(`s`), as defined by the [FileManager1 specification](https://wiki.freedesktop.org/Specifications/file-manager-interface/).
+No shell interprets the paths. Non-UTF-8 filename bytes, spaces, quotes,
+commas, percent signs and other special characters are URI-encoded.
+The request asks the file manager to select targets in their parent
+folders, not open the target files or directory contents.
+
+The active session service determines which file manager handles the
+request and how it handles multiple targets; it need not be the manager
+from which the action was invoked. The helper requires GLib's `gdbus` on
+PATH (included in the Nix development shell), a session bus and an
+available FileManager1 provider. The dispatcher checks the program and
+reports service errors or timeouts to stderr; it has no fallback that
+opens target files. Success means that the service accepted the request,
+not that its UI necessarily selected every item. No files are modified.
+Resolution and reveal are not atomic against concurrent link or target
+changes. A timeout does not guarantee that the service did not act.
+
+### File-manager integration
+
+The exact helper signature is one unprefixed `target.paths` reference
+(or `selection.paths` for selection-only definitions) and local `symlinks`
+clauses. The full effective selection is passed to the helper. Both
+`fm-action-kit` and `gdbus` are implicit dependencies.
+
+The bundled definition explicitly accepts selection and folder background.
+A displayed folder can be reached through a directory symlink; revealing
+its target is non-modifying and is intentionally permitted. This works only
+if the file manager supplies the actual link path rather than its resolved
+directory path. A normal directory background is never a valid link input.
+
+PCManFM-Qt's `ShowIfTrue` runs a shell predicate over the expanded `%F`,
+requiring every effective path to be a symbolic link; the helper repeats
+validation at click time. The native count and local scheme constraints
+and two `TryExec` checks also apply. A dangling link may appear in the menu
+but fails at launch. The shell predicate may add a small menu-time cost.
+
+Thunar's UCA format does not expose a link-object predicate. Enable all
+six native type categories and check link kind at execution; non-links and
+mixed selections are refused even if the menu item is visible. A valid
+directory-link background can reveal its target.
+
+For an explicitly **selection-only** custom definition, change
+`contexts` to `[selection]`. Thunar verifies its selection working-directory
+contract for a single effective item: the working directory must identify
+the link's parent and not the link's directory target. Background
+invocations through a directory link, including ambiguous aliases to the
+current directory, are refused in that variant. PCManFM-Qt cannot
+distinguish selection of one directory symlink from its folder background;
+a custom selection-only definition needs `count: {min: 2}` to be
+representable. Neither backend needs to distinguish the background when
+there are multiple effective items.
+
+### Manual tests
+
+In an isolated temporary directory and a desktop session with an available
+FileManager1 service, run:
+
+```sh
+testdir=$(mktemp -d)
+cd "$testdir"
+touch "target file.txt"
+mkdir targets
+ln -s "target file.txt" link1
+ln -s link1 link2
+ln -s targets link3
+ln -s missing dangling
+ln -s cycle cycle
+fm-action-kit run-helper follow-symlink -- link2 link3
+fm-action-kit run-helper follow-symlink -- link1 dangling
+fm-action-kit run-helper follow-symlink -- cycle
+```
+
+The first request should reveal the file and directory, the second and
+third should fail without sending a reveal request. Repeat from
+Thunar with its generated action, including a mix of links and ordinary
+files and a directory-link background. On PCManFM-Qt, verify the action
+is shown only when all effective items are symlinks, including a single
+link, two links and a folder background represented by a directory-link
+path. A regular file or normal folder background must not show it. An automated private-bus test
+uses a mock FileManager1 service, not the desktop session. GUI smoke tests
+are still required.
+
+Append Images is planned for a subsequent Phase 3 increment.

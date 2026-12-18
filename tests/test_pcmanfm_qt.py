@@ -7,6 +7,7 @@ import io
 import itertools
 import os
 import re
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -83,10 +84,10 @@ def matches_entry(entry, items):
 
 
 class BackendOutputTests(unittest.TestCase):
-    def test_bundled_catalog_generates_ten_actions(self):
+    def test_bundled_catalog_generates_eleven_actions(self):
         result = PcmanfmQtBackend().generate(load_catalog().actions)
-        self.assertEqual(len(result.artifacts), 10)
-        self.assertEqual(result.skipped_action_ids, ("duplicate", "follow-symlink"))
+        self.assertEqual(len(result.artifacts), 11)
+        self.assertEqual(result.skipped_action_ids, ("duplicate",))
         for artifact in result.artifacts:
             with self.subTest(artifact=artifact.path):
                 root = read_entry(artifact.content)["Desktop Entry"]
@@ -341,6 +342,27 @@ class GlibTests(unittest.TestCase):
         file = self.keyfile(result.artifacts[0].content)
         return self.get_string(file, "X-Action-Profile profile-1", "Exec")
 
+    def test_follow_symlink_menu_guard_uses_real_shell_quoting(self):
+        action = load_catalog().get("follow-symlink")
+        result = PcmanfmQtBackend().generate([action])
+        file = self.keyfile(result.artifacts[0].content)
+        guard = self.get_string(file, "X-Action-Profile profile-1", "ShowIfTrue")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "target"
+            target.mkdir()
+            first = root / "link ' $(false) %F"
+            first.symlink_to(target)
+            second = root / "dangling á,\n%"
+            second.symlink_to("absent")
+            for paths, expected in (
+                ([first], 0), ([first, second], 0), ([target], 1), ([first, target], 1),
+            ):
+                with self.subTest(paths=paths):
+                    cmd = self.expanded(guard, list(map(str, paths)))
+                    result = subprocess.run(["/bin/sh", "-c", cmd], check=False)
+                    self.assertEqual(result.returncode, expected)
+
     def test_literal_value_and_string_list_round_trip(self):
         value = "  first \\ second\t\n\r ; "
         items = (" *.txt ", "a;b", "x\\y", "ação")
@@ -412,9 +434,9 @@ class GenerateCliTests(unittest.TestCase):
             output = Path(tmp) / "generated"
             code, stdout, stderr = self.invoke(output)
             self.assertEqual(code, 0)
-            self.assertIn("Generated 10 file(s)", stdout)
-            self.assertIn("Skipped: duplicate, follow-symlink", stderr)
-            self.assertEqual(len(list(output.glob("*.desktop"))), 10)
+            self.assertIn("Generated 11 file(s)", stdout)
+            self.assertIn("Skipped: duplicate", stderr)
+            self.assertEqual(len(list(output.glob("*.desktop"))), 11)
             existing = output / "fm-action-kit-meld.desktop"
             before = existing.read_bytes()
             code, _, stderr = self.invoke(output, "--action", "meld")

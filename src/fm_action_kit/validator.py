@@ -99,9 +99,9 @@ def _semantic(document: dict[str, Any], source: str) -> tuple[Issue, ...]:
         if maximum is not None and minimum > maximum:
             reject(f"{location}/count", "Minimum count exceeds maximum count")
         if "background" in clause.get("contexts", ["selection"]):
-            # Background is represented as one effective directory, never a selection.
-            if clause["kind"] not in ("directories", "any"):
-                reject(f"{location}/kind", "Background requires directories or any kind")
+            # Background is one effective directory, possibly addressed as a symlink.
+            if clause["kind"] not in ("directories", "any", "symlinks"):
+                reject(f"{location}/kind", "Background requires directories, symlinks or any kind")
             if minimum > 1 or (maximum is not None and maximum < 1):
                 reject(f"{location}/count", "Background count must include one directory")
 

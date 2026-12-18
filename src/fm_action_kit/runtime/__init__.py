@@ -8,9 +8,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from ..model import Action, Command, Context, Helper, RefArgument, Reference
+from ..model import Action, Command, Context, Helper, Kind, RefArgument, Reference
 from .duplicate import DEFAULT_NAMING, NAMING_STRATEGIES, DuplicateError
 from .duplicate import duplicate as duplicate_item
+from .follow_symlink import DBUS_CLIENT, FollowSymlinkError, follow_symlinks
 
 EXECUTABLE = "fm-action-kit"
 
@@ -27,6 +28,8 @@ class HelperSpec:
     execute: Callable[[argparse.Namespace], int]
     transport_refs: tuple[Reference, ...]
     selection_parent_guard: bool = False
+    executables: tuple[str, ...] = ()
+    symlink_kind_guard: bool = False
 
 
 def _compile_duplicate(action: Action, run: Helper, selection_parent_cwd: bool) -> Command:
@@ -70,6 +73,40 @@ def _run_duplicate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compile_follow_symlink(action: Action, run: Helper, selection_parent_cwd: bool) -> Command:
+    if run.args not in (
+        (RefArgument(Reference.SELECTION_PATHS),),
+        (RefArgument(Reference.TARGET_PATHS),),
+    ):
+        raise HelperDefinitionError("Follow Symbolic Links requires unprefixed selection.paths "
+                                    "or target.paths")
+    if any(
+        clause.kind is not Kind.SYMLINKS or clause.schemes != ("file",)
+        for clause in action.match
+    ):
+        raise HelperDefinitionError("Follow Symbolic Links requires local symbolic links")
+    flags = ("--selection-parent-cwd",) if selection_parent_cwd else ()
+    return Command(EXECUTABLE, ("run-helper", run.name, *flags, "--", *run.args))
+
+
+def _configure_follow_symlink(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--selection-parent-cwd", action="store_true",
+                        help="Require Thunar's selection working-directory contract")
+    parser.add_argument("paths", nargs="+", help="Symbolic link paths to reveal")
+
+
+def _run_follow_symlink(args: argparse.Namespace) -> int:
+    try:
+        follow_symlinks(args.paths, selection_parent_cwd=args.selection_parent_cwd)
+    except (FollowSymlinkError, OSError) as exc:
+        print(f"fm-action-kit: follow-symlink: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("fm-action-kit: follow-symlink: interrupted", file=sys.stderr)
+        return 130
+    return 0
+
+
 # A new runtime helper must supply its own compiler, parser and handler;
 # merely naming a helper in YAML cannot invoke a program or import a module.
 REGISTERED_HELPERS = MappingProxyType({
@@ -78,13 +115,20 @@ REGISTERED_HELPERS = MappingProxyType({
         _compile_duplicate, _configure_duplicate, _run_duplicate,
         (Reference.SELECTION_PATHS,), selection_parent_guard=True,
     ),
+    "follow-symlink": HelperSpec(
+        "Reveal existing targets of local symbolic links",
+        _compile_follow_symlink, _configure_follow_symlink, _run_follow_symlink,
+        (), selection_parent_guard=True, executables=(DBUS_CLIENT,), symlink_kind_guard=True,
+    ),
 })
 
 
 def execution_dependencies(action: Action) -> tuple[str, ...]:
-    """The packaged dispatcher is an implicit dependency of helper actions."""
+    """Helper actions depend on the dispatcher and registered external programs."""
     if isinstance(action.run, Helper):
-        return tuple(dict.fromkeys((EXECUTABLE, *action.executables)))
+        spec = REGISTERED_HELPERS.get(action.run.name)
+        implicit = spec.executables if spec else ()
+        return tuple(dict.fromkeys((EXECUTABLE, *implicit, *action.executables)))
     return action.executables
 
 

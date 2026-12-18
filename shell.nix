@@ -21,6 +21,7 @@ pkgs.mkShell {
     cli
     pkgs.ruff
     pkgs.git
+    pkgs.glib.bin # gdbus for Follow Symbolic Links
   ];
 
   # Import the live checkout rather than a copy in the Nix store.

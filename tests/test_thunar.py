@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -21,6 +22,7 @@ from fm_action_kit.backends import Compatibility, DiagnosticCode
 from fm_action_kit.backends.thunar import ThunarBackend
 from fm_action_kit.cli import main
 from fm_action_kit.loader import load_action, load_catalog
+from fm_action_kit.model import Context
 
 _XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 _FILE_TYPES = {"audio-files", "image-files", "other-files", "text-files", "video-files"}
@@ -61,15 +63,15 @@ class ThunarXmlTests(unittest.TestCase):
         backend = ThunarBackend()
         result = backend.generate(catalog)
         self.assertEqual(result, backend.generate(reversed(catalog)))
-        self.assertEqual(result.skipped_action_ids, ("follow-symlink",))
-        self.assertEqual(len(result.generated_action_ids), 11)
+        self.assertEqual(result.skipped_action_ids, ())
+        self.assertEqual(len(result.generated_action_ids), 12)
         self.assertEqual(len(result.artifacts), 1)
         self.assertEqual(result.artifacts[0].path, "uca.xml")
         root = ET.fromstring(result.artifacts[0].content)
         self.assertEqual(root.tag, "actions")
         ids = [e.findtext("unique-id") for e in root]
-        self.assertEqual(len(ids), 12)
-        self.assertEqual(len(set(ids)), 12)
+        self.assertEqual(len(ids), 13)
+        self.assertEqual(len(set(ids)), 13)
         self.assertTrue(all(a.compatibility is Compatibility.RUNTIME_VALIDATION
                             for a in result.assessments if a.action_id in result.generated_action_ids))
         self.assertFalse(any(d.code is DiagnosticCode.RUNTIME_GENERATION_DEFERRED
@@ -253,7 +255,7 @@ class ThunarShellTests(unittest.TestCase):
         self.assertEqual(result.returncode, 127)
         self.assertIn(b"required executable unavailable", result.stderr)
 
-    def test_duplicate_actual_dispatch_and_background_refusal(self):
+    def install_dispatcher(self):
         cli = self.bin / "fm-action-kit"
         module_path = Path(__file__).resolve().parents[1] / "src"
         cli.write_text(
@@ -262,6 +264,9 @@ class ThunarShellTests(unittest.TestCase):
             f"exec {shlex.quote(sys.executable)} -m fm_action_kit \"$@\"\n"
         )
         cli.chmod(0o755)
+
+    def test_duplicate_actual_dispatch_and_background_refusal(self):
+        self.install_dispatcher()
         action = load_catalog().get("duplicate")
         source = self.root / "folder '%%f'"
         source.mkdir()
@@ -301,6 +306,60 @@ class ThunarShellTests(unittest.TestCase):
         self.assertEqual(remote.returncode, 1)
         self.assertIn(b"non-file URI refused", remote.stderr)
         self.assertEqual(set(self.root.iterdir()), before)
+
+    def test_follow_symlink_actual_dispatch_and_guards(self):
+        self.install_dispatcher()
+        gdbus = self.bin / "gdbus"
+        calls = self.root / "dbus-calls"
+        gdbus.write_text(f"#!/bin/sh\nprintf '%s\\0' \"$@\" >> {shlex.quote(str(calls))}\n")
+        gdbus.chmod(0o755)
+        action = load_catalog().get("follow-symlink")
+        first, second = self.paths
+        target = self.root / "target ' %F, á"
+        target.touch()
+        directory = self.root / "directory"
+        directory.mkdir()
+        first.symlink_to(target)
+        second.symlink_to(directory)
+        result = self.run_action(action)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f"@as ['{target.as_uri()}', '{directory.as_uri()}']".encode(),
+                      calls.read_bytes().split(b"\0"))
+        calls.unlink()
+        for paths, cwd, message in (
+            ([first, target], self.root, b"Not a symbolic link"),
+            ([directory], directory, b"Not a symbolic link"),
+        ):
+            with self.subTest(paths=paths, cwd=cwd):
+                refused = self.run_action(action, paths=paths, uris=[p.as_uri() for p in paths],
+                                          cwd=cwd)
+                self.assertEqual(refused.returncode, 1, refused.stderr)
+                self.assertIn(message, refused.stderr)
+            self.assertEqual(refused.stdout, b"")
+            self.assertFalse(calls.exists())
+        # The bundled action explicitly allows a directory-link background.
+        background = self.run_action(action, paths=[second], uris=[second.as_uri()], cwd=second)
+        self.assertEqual(background.returncode, 0, background.stderr)
+        # A custom selection-only version must still reject that context.
+        strict = replace(action, match=(replace(action.match[0], contexts=(Context.SELECTION,)),))
+        refused = self.run_action(strict, paths=[second], uris=[second.as_uri()], cwd=second)
+        self.assertEqual(refused.returncode, 1, refused.stderr)
+        self.assertIn(b"ambiguous invocation", refused.stderr)
+        parent_alias = self.root / "parent-alias"
+        parent_alias.symlink_to(".")
+        refused = self.run_action(strict, paths=[parent_alias], uris=[parent_alias.as_uri()])
+        self.assertEqual(refused.returncode, 1, refused.stderr)
+        self.assertIn(b"ambiguous invocation", refused.stderr)
+        self.assertEqual(refused.stdout, b"")
+        self.assertEqual(self.run_action(strict, paths=[parent_alias, first],
+                                         uris=[parent_alias.as_uri(), first.as_uri()]).returncode, 0)
+        remote = self.run_action(action, uris=[self.uris[0], "sftp://host/alias"])
+        self.assertEqual(remote.returncode, 1)
+        self.assertIn(b"non-file URI refused", remote.stderr)
+        gdbus.unlink()
+        missing = self.run_action(action)
+        self.assertEqual(missing.returncode, 127)
+        self.assertIn(b"gdbus", missing.stderr)
 
     def test_target_paths_and_prefixed_target_directory(self):
         match = [{"kind": "any", "count": {"min": 1}, "contexts": ["background", "selection"]}]
@@ -370,16 +429,16 @@ class ThunarCliTests(unittest.TestCase):
             code, stdout, stderr = self.invoke(output)
             self.assertEqual(code, 0)
             self.assertIn("Generated 1 file(s)", stdout)
-            self.assertIn("Included 11 action(s)", stdout)
-            self.assertIn("Skipped: follow-symlink", stderr)
+            self.assertIn("Included 12 action(s)", stdout)
+            self.assertNotIn("Skipped:", stderr)
             original = (output / "uca.xml").read_bytes()
-            self.assertEqual(len(ET.fromstring(original)), 12)
+            self.assertEqual(len(ET.fromstring(original)), 13)
             code, _, stderr = self.invoke(output, "--action", "meld")
             self.assertEqual(code, 1)
             self.assertIn("Refusing to overwrite", stderr)
             self.assertEqual((output / "uca.xml").read_bytes(), original)
 
-    def test_strict_runtime_guarded_actions_succeed_but_unsupported_fail(self):
+    def test_strict_runtime_guarded_actions_succeed(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "editors"
             code, _, stderr = self.invoke(
@@ -387,10 +446,10 @@ class ThunarCliTests(unittest.TestCase):
             )
             self.assertEqual(code, 0, stderr)
             self.assertEqual(len(ET.parse(output / "uca.xml").getroot()), 2)
-            for args in (("--strict",), ("--action", "meld", "--action", "follow-symlink")):
-                unsupported = Path(tmp) / "unsupported"
-                self.assertEqual(self.invoke(unsupported, *args)[0], 1)
-                self.assertFalse(unsupported.exists())
+            output = Path(tmp) / "all"
+            code, _, stderr = self.invoke(output, "--strict")
+            self.assertEqual(code, 0, stderr)
+            self.assertEqual(len(ET.parse(output / "uca.xml").getroot()), 13)
 
 
 if __name__ == "__main__":

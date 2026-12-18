@@ -137,7 +137,11 @@ class ModelTests(unittest.TestCase):
             self.assertTrue(clause.count.includes(3))
             self.assertFalse(clause.count.includes(4))
         self.assertIsInstance(catalog.get("duplicate").run, Helper)
-        self.assertIsInstance(catalog.get("follow-symlink").run, Helper)
+        follow = catalog.get("follow-symlink")
+        self.assertIsInstance(follow.run, Helper)
+        self.assertEqual(follow.run.args, (RefArgument(Reference.TARGET_PATHS),))
+        self.assertEqual(follow.match[0].kind, Kind.SYMLINKS)
+        self.assertEqual(follow.match[0].contexts, (Context.SELECTION, Context.BACKGROUND))
         with self.assertRaises(KeyError):
             catalog.get("missing")
 
@@ -314,7 +318,7 @@ class CatalogAndCliTests(unittest.TestCase):
             self.assertEqual(main(["list", "--locale", "pt_BR"]), 0)
         self.assertIn("Comparar com Meld", output.getvalue())
         self.assertIn("duplicate\thelper (available)", output.getvalue())
-        self.assertIn("follow-symlink\thelper (planned)", output.getvalue())
+        self.assertIn("follow-symlink\thelper (available)", output.getvalue())
 
     def test_cli_error_status(self):
         output = io.StringIO()
