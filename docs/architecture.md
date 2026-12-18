@@ -28,24 +28,34 @@ conditions. Rendering produces only in-memory text artifacts with validated
 relative paths. Aggregate rendering accommodates both file-per-action and
 single-file formats.
 
-### Phase 2.2 and 2.3: concrete adapters (planned)
+### Phase 2.2: DES-EMA and PCManFM-Qt (implemented)
 
-Implement a shared DES-EMA generator and PCManFM-Qt-specific adapter. Implement
-a separate Thunar XML adapter. Test native semantics rather than presuming
-compatibility. Backends accept normalized model objects, return generated
-artifacts and diagnostics, and do not themselves install files. Expose a
-`generate` command after these adapters exist.
+The shared `backends/desema.py` serializer separates keyfile escaping from
+native matching and command expansion. `backends/pcmanfm_qt.py` implements
+the actual libfm-qt 2.4.0 conditions and field codes. `output.py` writes
+flat, collision-free files to an explicitly chosen directory; the CLI
+exposes whole-catalog and selective generation.
+
+Nine initial direct commands generate natively; the two helper definitions
+remain unsupported until their implementations exist. See
+[PCManFM-Qt generation](pcmanfm-qt.md) for source references, limitations
+and the outstanding desktop smoke tests.
+
+### Phase 2.3: Thunar adapter (planned)
+
+Implement Thunar XML generation using the common backend contract. Test
+native semantics rather than presuming compatibility. Thunar may need
+separate entries or runtime validation where exact conditions cannot be
+expressed natively. Extend the output writer for aggregate artifacts if
+needed, while retaining its no-overwrite policy.
 
 Compatibility levels: native, runtime validation, unsupported. Never silently
 weaken conditions. For a destructive or modifying action, if invocation
 context cannot be distinguished reliably, do not generate it. Runtime
 validation can prevent execution but cannot hide a menu item.
 
-Validate escaping for spaces, Unicode, percent signs, quotes, commas, equal
-signs, and leading hyphens. Verify local-only schemes, selection counts, and
-mixed selections against actual target file-manager versions. Thunar may need
-separate entries or runtime validation where exact conditions cannot be
-expressed natively.
+Verify escaping, local-only schemes, selection counts, and mixed selections
+against actual target file-manager versions.
 
 ## Phase 3: runtime helpers
 

@@ -2,10 +2,9 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 2.1 backend contract (`0.1.0.dev1`). This development snapshot
-validates and lists definitions, and implements the common backend capability
-and generation interface. Concrete native generators and action installation
-or execution are not yet available.
+**Status:** Phase 2.2 PCManFM-Qt generator (`0.1.0.dev2`). This development
+snapshot validates and lists definitions and generates native DES-EMA action
+files for PCManFM-Qt. Thunar, runtime helpers and installation remain planned.
 
 ## Getting started
 
@@ -27,8 +26,31 @@ To validate your own catalog rather than the bundled one:
 fm-action-kit validate --catalog ./my-actions
 ```
 
-The CLI returns 0 for success, 1 for catalog errors, and 2 for incorrect CLI
-usage. Validation never launches the commands described in a catalog.
+### Generate PCManFM-Qt actions
+
+```sh
+fm-action-kit generate --backend pcmanfm-qt --output ./generated/pcmanfm-qt
+```
+
+The bundled catalog generates nine native actions and reports two skipped
+planned helpers (Duplicate and Follow Symbolic Links). Use a fresh output
+directory; generation does not overwrite files, install actions, or run any
+of the catalog commands.
+
+To export specific actions:
+
+```sh
+fm-action-kit generate --backend pcmanfm-qt --output ./generated/diff \
+  --action meld --action vscode-diff
+```
+
+An explicit action list or `--strict` requires every requested action to be
+compatible before creating files. See [PCManFM-Qt generation](docs/pcmanfm-qt.md)
+for compatibility details and manual desktop testing.
+
+The CLI returns 0 for success (including a whole-catalog export with
+reported skips), 1 for validation or generation errors, and 2 for incorrect
+CLI usage.
 
 If you already have PyYAML and jsonschema, you can work from the source tree
 without building the distribution:
@@ -44,7 +66,7 @@ PYTHONPATH=src python -m fm_action_kit list --locale pt_BR
 - Normalized, immutable Python model.
 - Portable structured command arguments, not shell command strings.
 - Strict structural and cross-field validation, including catalog-wide uniqueness.
-- Native backends planned for PCManFM-Qt and Thunar first; Dolphin and Nemo later.
+- Native PCManFM-Qt backend; Thunar next, then Dolphin and Nemo.
 - Runtime helpers will be implemented separately, with conservative filesystem behavior.
 
 See [action format](docs/action-format.md), [architecture and roadmap](docs/architecture.md),

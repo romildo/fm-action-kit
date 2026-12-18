@@ -23,5 +23,6 @@ The draft MIT license uses the collective project contributors as copyright
 holder; confirm ownership and attribution before publishing externally.
 
 Image append, desktop wallpaper, the default terminal launcher, and
-privileged actions are not yet included in the Phase 1 catalog. There are no runnable
-actions or generators in this snapshot.
+privileged actions are not yet included in the initial catalog. Phase 2.2
+generates the nine direct-command actions for PCManFM-Qt; the two planned
+helpers still have no runtime implementation.
