@@ -10,11 +10,12 @@ from pathlib import Path
 from . import __version__
 from .backends import BackendError
 from .backends.pcmanfm_qt import PcmanfmQtBackend
+from .backends.thunar import ThunarBackend
 from .loader import Catalog, CatalogError, load_catalog
 from .model import Command
 from .output import OutputError, write_artifacts
 
-_BACKENDS = {"pcmanfm-qt": PcmanfmQtBackend}
+_BACKENDS = {"pcmanfm-qt": PcmanfmQtBackend, "thunar": ThunarBackend}
 
 
 def parser() -> argparse.ArgumentParser:
@@ -99,4 +100,6 @@ def _generate(args: argparse.Namespace, catalog: Catalog) -> int:
         print(f"Generation output failed: {exc}", file=sys.stderr)
         return 1
     print(f"Generated {len(paths)} file(s) for {args.backend} in {args.output}.")
+    if len(paths) != len(result.generated_action_ids):
+        print(f"Included {len(result.generated_action_ids)} action(s).")
     return 0

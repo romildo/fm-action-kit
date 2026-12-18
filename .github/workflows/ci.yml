@@ -18,7 +18,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install Xfce field-code library for integration tests
+        run: sudo apt-get update && sudo apt-get install -y libxfce4util7
       - run: python -m pip install '.[dev]'
+      - name: Verify the Xfce library is discoverable
+        run: python -c 'import ctypes, ctypes.util; assert ctypes.util.find_library("xfce4util"); ctypes.CDLL(ctypes.util.find_library("xfce4util"))'
       - run: python -m pytest
       - run: ruff check .
       - run: python -m build
@@ -31,3 +35,5 @@ jobs:
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit list --locale pt_BR
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend pcmanfm-qt --output /tmp/fm-action-kit-wheel-output
           test "$(find /tmp/fm-action-kit-wheel-output -maxdepth 1 -type f -name '*.desktop' | wc -l)" -eq 10
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend thunar --output /tmp/fm-action-kit-wheel-thunar
+          /tmp/fm-action-kit-wheel-test/bin/python -c 'from xml.etree import ElementTree as ET; assert len(ET.parse("/tmp/fm-action-kit-wheel-thunar/uca.xml").getroot().findall("action")) == 11'

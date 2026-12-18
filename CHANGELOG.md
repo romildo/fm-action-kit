@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.0.dev4] — Phase 2.3
+
+- Add Thunar 4.20.6 UCA XML generation with deterministic unique IDs,
+  translations, exact count ranges, type and basename matching.
+- Represent Meld's disjoint alternatives with two entries; reject unsupported
+  or potentially overlapping match alternatives rather than weakening them.
+- Implement inline POSIX shell guards for local URI schemes and executable
+  dependencies, with explicit opt-in to guarded generation in the backend
+  contract. Reports distinguish emitted guarded actions from skipped actions.
+- Test real libxfce4util expansion and POSIX shell argument transport,
+  including paths with unusual characters, and add a wheel smoke test.
+- Document deployment limitations; no existing UCA configuration is merged
+  or modified.
+
+Ten direct actions generate eleven Thunar entries in one file. Two planned
+helpers remain unsupported. PCManFM-Qt behavior and schema v1 are unchanged.
+
 ## [0.1.0.dev3] — Phase 2.2.1
 
 - Add the plural, local `target.paths` reference for selected items and the

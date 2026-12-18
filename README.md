@@ -2,9 +2,10 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 2.2.1 generalized targets (`0.1.0.dev3`). This development
-snapshot validates and lists definitions and generates native DES-EMA action
-files for PCManFM-Qt. Thunar, runtime helpers and installation remain planned.
+**Status:** Phase 2.3 Thunar adapter (`0.1.0.dev4`). This development snapshot
+validates and lists definitions and generates PCManFM-Qt DES-EMA files or
+a shared Thunar UCA XML document. Runtime helpers and installation remain
+planned.
 
 ## Getting started
 
@@ -53,6 +54,23 @@ An explicit action list or `--strict` requires every requested action to be
 compatible before creating files. See [PCManFM-Qt generation](docs/pcmanfm-qt.md)
 for compatibility details and manual desktop testing.
 
+### Generate Thunar custom actions
+
+```sh
+fm-action-kit generate --backend thunar --output ./generated/thunar
+```
+
+The same ten direct actions generate eleven entries in one `uca.xml`.
+Thunar checks local path availability and type/count predicates in its menus.
+Additional launch-time guards enforce the file URI scheme and executable
+dependencies; the generator reports these as runtime-validation warnings.
+Meld has separate file and directory entries, so mixed selections are
+excluded. The two planned helpers are still skipped.
+
+See [Thunar generation](docs/thunar.md) for limitations and safe manual
+testing. Generation **does not merge an existing Thunar configuration**;
+do not replace an existing `uca.xml` with the generated file.
+
 The CLI returns 0 for success (including a whole-catalog export with
 reported skips), 1 for validation or generation errors, and 2 for incorrect
 CLI usage.
@@ -71,7 +89,7 @@ PYTHONPATH=src python -m fm_action_kit list --locale pt_BR
 - Normalized, immutable Python model.
 - Portable structured command arguments, not shell command strings.
 - Strict structural and cross-field validation, including catalog-wide uniqueness.
-- Native PCManFM-Qt backend; Thunar next, then Dolphin and Nemo.
+- PCManFM-Qt and Thunar backends; Dolphin and Nemo remain planned.
 - Runtime helpers will be implemented separately, with conservative filesystem behavior.
 
 See [action format](docs/action-format.md), [architecture and roadmap](docs/architecture.md),

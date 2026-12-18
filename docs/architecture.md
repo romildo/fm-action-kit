@@ -55,21 +55,21 @@ Emacs Client launcher with a new graphical frame, no wait, and automatic
 daemon startup when no server is available. The catalog now has twelve
 definitions, ten of which can be generated natively for PCManFM-Qt.
 
-### Phase 2.3: Thunar adapter (planned)
+### Phase 2.3: Thunar adapter (implemented)
 
-Implement Thunar XML generation using the common backend contract. Test
-native semantics rather than presuming compatibility. Thunar may need
-separate entries or runtime validation where exact conditions cannot be
-expressed natively. Extend the output writer for aggregate artifacts if
-needed, while retaining its no-overwrite policy.
+Generate a single `uca.xml` document for Thunar 4.20.6, retaining the flat
+output writer's no-overwrite policy. Disjoint match alternatives become
+separate entries; overlapping or otherwise unrepresentable predicates are
+rejected. Thunar uses its own local-path, type, count and glob matching;
+the adapter adds explicit runtime guards for exact file URI schemes and
+executable dependency predicates.
 
-Compatibility levels: native, runtime validation, unsupported. Never silently
-weaken conditions. For a destructive or modifying action, if invocation
-context cannot be distinguished reliably, do not generate it. Runtime
-validation can prevent execution but cannot hide a menu item.
-
-Verify escaping, local-only schemes, selection counts, and mixed selections
-against actual target file-manager versions.
+The shared backend contract now permits rendering a runtime-validation
+action only when every required runtime check has been explicitly
+implemented. Guarded actions retain warnings and are not declared native.
+No helper commands or installer are introduced. The ten direct actions
+generate as eleven entries (Meld has two). See [Thunar generation](thunar.md)
+for source references, compatibility limitations and desktop smoke tests.
 
 ## Phase 3: runtime helpers
 
