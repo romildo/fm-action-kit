@@ -18,12 +18,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install Xfce field-code library for integration tests
-        run: sudo apt-get update && sudo apt-get install -y libxfce4util7
+      - name: Install field-code and private D-Bus integration dependencies
+        run: sudo apt-get update && sudo apt-get install -y libxfce4util7 libglib2.0-bin dbus python3-gi gir1.2-glib-2.0
       - run: python -m pip install '.[dev]'
       - name: Verify the Xfce library is discoverable
         run: python -c 'import ctypes, ctypes.util; assert ctypes.util.find_library("xfce4util"); ctypes.CDLL(ctypes.util.find_library("xfce4util"))'
       - run: python -m pytest
+        env:
+          FM_ACTION_KIT_TEST_GIO_PYTHON: /usr/bin/python3
       - run: ruff check .
       - run: python -m build
       - name: Smoke test the installed wheel from outside the checkout
@@ -34,9 +36,9 @@ jobs:
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit validate
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit list --locale pt_BR
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend pcmanfm-qt --output /tmp/fm-action-kit-wheel-output
-          test "$(find /tmp/fm-action-kit-wheel-output -maxdepth 1 -type f -name '*.desktop' | wc -l)" -eq 10
+          test "$(find /tmp/fm-action-kit-wheel-output -maxdepth 1 -type f -name '*.desktop' | wc -l)" -eq 11
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend thunar --output /tmp/fm-action-kit-wheel-thunar
-          /tmp/fm-action-kit-wheel-test/bin/python -c 'from xml.etree import ElementTree as ET; assert len(ET.parse("/tmp/fm-action-kit-wheel-thunar/uca.xml").getroot().findall("action")) == 12'
+          /tmp/fm-action-kit-wheel-test/bin/python -c 'from xml.etree import ElementTree as ET; assert len(ET.parse("/tmp/fm-action-kit-wheel-thunar/uca.xml").getroot().findall("action")) == 13'
           mkdir /tmp/fm-action-kit-helper-smoke
           cd /tmp/fm-action-kit-helper-smoke
           printf 'fixture' > 'test file.txt'
@@ -51,3 +53,7 @@ jobs:
           ln -s missing dangling
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit run-helper duplicate --naming numbered -- dangling
           test "$(readlink dangling-copy1)" = missing
+          # Exercise the installed helper against an isolated FileManager1 service.
+          ln -s 'test file.txt' reveal-link
+          dbus-run-session -- /usr/bin/python3 "$GITHUB_WORKSPACE/tests/fixtures/filemanager1_service.py" \
+            /tmp/fm-action-kit-wheel-test/bin/python reveal-link

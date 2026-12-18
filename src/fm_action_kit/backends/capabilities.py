@@ -173,8 +173,9 @@ def required_features(action: Action) -> tuple[Requirement, ...]:
             # A background is modeled as exactly one directory. If count or
             # kind already excludes it, no separate context discriminator is
             # needed, provided the backend faithfully models background items.
+            # A displayed directory can itself be reached through a symlink.
             accepts_background = clause.count.includes(1) and clause.kind in (
-                Kind.DIRECTORIES, Kind.ANY
+                Kind.DIRECTORIES, Kind.ANY, Kind.SYMLINKS
             )
             context_feature = (
                 Feature.SELECTION_ONLY if accepts_background else Feature.SELECTION_CONTEXT

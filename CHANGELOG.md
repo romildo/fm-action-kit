@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.1.0.dev6] — Phase 3.2
+
+- Add the registered Follow Symbolic Links helper: strict resolution, URI
+  encoding and one typed FileManager1.ShowItems call through GLib gdbus.
+- Reject empty, mixed, dangling and cyclic selections without revealing
+  a subset; deduplicate targets while preserving their first occurrence.
+- Enable both backends: ShowIfTrue for PCManFM-Qt menu visibility, and
+  link-aware launch-time validation in Thunar. Allow the directory-link
+  background explicitly for this non-modifying helper; preserve strict
+  selection-only custom variants where representable.
+- Add implicit registered-helper executable dependencies, gdbus in shell.nix,
+  and shell, GLib and isolated D-Bus regression tests.
+
+Thunar generates all twelve logical actions (thirteen UCA entries);
+PCManFM-Qt generates eleven bundled actions (Duplicate remains skipped).
+
 ## [0.1.0.dev5] — Phase 3.1
 
 - Implement the allowlisted Duplicate runtime helper and `run-helper` CLI

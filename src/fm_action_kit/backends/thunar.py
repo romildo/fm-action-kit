@@ -8,7 +8,12 @@ from itertools import combinations
 from xml.etree import ElementTree as ET
 
 from ..model import Action, Command, Kind, LocalizedText, MatchClause, RefArgument, Reference
-from ..runtime import HelperDefinitionError, compile_helper, execution_dependencies
+from ..runtime import (
+    REGISTERED_HELPERS,
+    HelperDefinitionError,
+    compile_helper,
+    execution_dependencies,
+)
 from .base import Artifact, Backend, BackendError
 from .capabilities import BackendCapabilities, Compatibility, Feature, required_features
 from .diagnostics import Diagnostic, DiagnosticCode
@@ -19,6 +24,7 @@ _TYPES = {
     Kind.FILES: _FILE_TYPES,
     Kind.DIRECTORIES: ("directories",),
     Kind.ANY: ("directories", *_FILE_TYPES),
+    Kind.SYMLINKS: ("directories", *_FILE_TYPES),
 }
 _CODES = {
     Reference.SELECTION_PATH: "%f",
@@ -58,6 +64,7 @@ _NATIVE = frozenset({
 })
 _GUARDED = frozenset({
     Feature.SELECTION_ONLY,
+    Feature.KIND_SYMLINKS,
     Feature.LOCAL_SCHEME,
     Feature.SINGLE_DEPENDENCY,
     Feature.MULTIPLE_DEPENDENCIES,
@@ -171,12 +178,12 @@ class ThunarBackend(Backend):
         )
 
     def additional_diagnostics(self, action: Action) -> Iterable[Diagnostic]:
-        # Only the registered Duplicate helper actually implements the CWD
+        # Only registered helpers with the appropriate flag implement the CWD
         # guard; a generic command never receives an unguarded selection-only
         # capability simply because the adapter supports this helper.
         if isinstance(action.run, Command) and _needs_selection_guard(action):
             yield _constraint(
-                "/match", "Selection-only CWD guard is implemented only for Duplicate",
+                "/match", "Selection-only CWD guard requires a registered context-aware helper",
                 Feature.SELECTION_ONLY,
             )
         elif not isinstance(action.run, Command):
@@ -184,6 +191,14 @@ class ThunarBackend(Backend):
                 compile_helper(action, selection_parent_cwd=_needs_selection_guard(action))
             except HelperDefinitionError as exc:
                 yield _constraint("/run/helper", str(exc), Feature.HELPER_COMMAND)
+        spec = None if isinstance(action.run, Command) else REGISTERED_HELPERS.get(action.run.name)
+        if any(c.kind is Kind.SYMLINKS for c in action.match) and (
+            spec is None or not spec.symlink_kind_guard
+        ):
+            yield _constraint(
+                "/match", "Symlink kind validation requires a registered link-aware helper",
+                Feature.KIND_SYMLINKS,
+            )
         if isinstance(action.run, Command) and action.run.executable.startswith("-"):
             yield _constraint(
                 "/run/argv/0", "A command starting with '-' is ambiguous to POSIX exec",

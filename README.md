@@ -2,11 +2,10 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 3.1 Duplicate runtime helper (`0.1.0.dev5`). This development
+**Status:** Phase 3.2 Follow Symbolic Links (`0.1.0.dev6`). This development
 snapshot validates and lists definitions, generates PCManFM-Qt DES-EMA files
-or a shared Thunar UCA XML document, and implements the first allowlisted
-runtime helper. Follow Symbolic Links, image append and installation remain
-planned.
+or a shared Thunar UCA XML document, and implements Duplicate and Follow
+Symbolic Links runtime helpers. Image append and installation remain planned.
 
 ## Getting started
 
@@ -34,9 +33,9 @@ fm-action-kit validate --catalog ./my-actions
 fm-action-kit generate --backend pcmanfm-qt --output ./generated/pcmanfm-qt
 ```
 
-The bundled catalog generates ten native actions and reports two skipped
-actions (Duplicate lacks an observable selection-only context on this
-backend; Follow Symbolic Links is still planned). Use a fresh output
+The bundled catalog generates eleven actions and skips only Duplicate
+(which lacks an observable selection-only context on this backend).
+Follow Symbolic Links checks link kind in the menu and again at execution. Use a fresh output
 directory; generation does not overwrite files, install actions, or run any
 of the catalog commands.
 
@@ -62,13 +61,15 @@ for compatibility details and manual desktop testing.
 fm-action-kit generate --backend thunar --output ./generated/thunar
 ```
 
-Ten direct actions and Duplicate generate twelve entries in one `uca.xml`.
+Ten direct actions plus Duplicate and Follow Symbolic Links generate
+thirteen entries in one `uca.xml`.
 Thunar checks local path availability and type/count predicates in its menus.
 Additional launch-time guards enforce the file URI scheme and executable
 dependencies; the generator reports these as runtime-validation warnings.
 Meld has separate file and directory entries, so mixed selections are
 excluded. Duplicate has an additional runtime guard for selection-only
-invocation; Follow Symbolic Links is still skipped.
+invocation; Follow Symbolic Links validates every effective link object
+at invocation. It also supports directory-link backgrounds.
 
 See [Thunar generation](docs/thunar.md) for limitations and safe manual
 testing. Generation **does not merge an existing Thunar configuration**;
@@ -92,6 +93,22 @@ atomic non-replacing rename prevent partial publication and collision
 overwrites. Unsupported objects and filesystems are refused. See
 [Runtime helpers](docs/runtime-helpers.md) for metadata policy, limitations,
 safe tests, and how to generate a file-only Duplicate action for PCManFM-Qt.
+
+### Reveal the targets of symbolic links
+
+```sh
+fm-action-kit run-helper follow-symlink -- ./link-one ./link-two
+```
+
+The helper resolves every selected link to its existing final target,
+deduplicates the resulting file URIs, and requests their selection in their
+parent folders via the session bus's FileManager1 service. Any invalid link
+rejects the whole request. It requires GLib's `gdbus` on PATH and a working
+desktop D-Bus service. Both backends support the bundled definition,
+including a folder background reached through a symbolic link if the
+file manager supplies that link path. Thunar cannot hide non-link
+selections at menu time but refuses them at execution.
+See [Runtime helpers](docs/runtime-helpers.md).
 
 The CLI returns 0 for success (including a whole-catalog export with
 reported skips), 1 for validation or generation errors, and 2 for incorrect
@@ -129,7 +146,7 @@ nix-shell
 ```
 
 The shell provides Python with the project's runtime and development
-dependencies, Ruff, Git, and an `fm-action-kit` command that runs the
+dependencies, Ruff, Git, GLib’s `gdbus`, and an `fm-action-kit` command that runs the
 working tree directly. No virtual environment or pip installation is needed.
 
 ```sh
@@ -160,7 +177,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 The wheel includes the shipped action catalog and schema; source checkouts use
 the canonical top-level directories. Catalog definitions are not runtime
-executables. Duplicate is implemented; Follow Symbolic Links remains a planned identifier.
+executables. Duplicate and Follow Symbolic Links are registered helpers.
 
 ## License
 

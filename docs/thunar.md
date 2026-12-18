@@ -11,11 +11,10 @@ manual smoke test on the intended installation.
 fm-action-kit generate --backend thunar --output ./generated/thunar
 ```
 
-This writes one `uca.xml` file with eleven logical actions (twelve entries).
-Meld has two disjoint entries; Duplicate uses a guarded runtime helper and
-Follow Symbolic Links is skipped. The output is deterministic and refuses to overwrite any
-existing destination. The existing catalog YAML is unchanged; the registered helper is also
-renderable for compatible custom PCManFM-Qt definitions.
+This writes one `uca.xml` file with twelve logical actions (thirteen entries).
+Meld has two disjoint entries; Duplicate and Follow Symbolic Links use
+guarded runtime helpers. The output is deterministic and refuses to
+overwrite any existing destination. The existing catalog YAML is unchanged.
 
 For just the editors:
 
@@ -55,7 +54,7 @@ Descriptions are serialized as UCA metadata; their visibility depends on
 Thunar's interface.
 
 The following are intentionally unsupported: remote scheme lists,
-arbitrary exact or wildcard MIME predicates, link-object-only matching,
+arbitrary exact or wildcard MIME predicates, link-object-only matching for direct commands,
 the current containing directory reference, selection-only directory
 restrictions for direct commands, background-only restrictions, overlapping alternatives, and
 patterns whose semantics cannot be preserved (semicolon, surrounding ASCII
@@ -83,8 +82,11 @@ Duplicate action additionally calls the installed `fm-action-kit` dispatcher
 and verifies that Thunar launched it from the selected item's parent rather
 than from the folder background. Ambiguous aliases to the current directory
 are refused. See [Runtime helpers](runtime-helpers.md) for the context
-contract and limitations. The other direct actions require no installed
-project runtime.
+contract and limitations. Follow Symbolic Links adds all-item link-object
+validation and an implicit `gdbus` dependency. Its bundled definition intentionally allows a
+directory-link background, while normal directories are refused. For custom
+selection-only versions, the same context guard is applied to a single link.
+The other direct actions require no installed project runtime.
 They only prevent execution, not menu visibility. An unavailable dependency
 can therefore leave a visible action that fails on click. Failures produce
 a diagnostic on standard error and a nonzero exit status (127 for missing
@@ -127,6 +129,10 @@ Suggested checks:
 - Duplicate a single file, directory and dangling symbolic link. A folder
   background click must be refused even if Duplicate is visible, and a
   multi-item selection must not show Duplicate.
+- Select multiple links to existing targets; verify Follow Symbolic Links
+  reveals those targets. A mixed selection, dangling link, circular link,
+  or normal folder background must not make a reveal request, even if the
+  action is visible. A directory-link background can reveal its target.
 - An unavailable executable: the menu may still show an action but clicking
   it must not launch anything. Remote items without paths are filtered by
   Thunar; a non-file URI with an available path must be refused at launch.

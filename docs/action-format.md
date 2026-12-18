@@ -71,6 +71,8 @@ selections of either kind, not mixed selections.
   implementation must be verified before generating.
 - `contexts`: `[selection]` (default), `[background]`, or both. The background
   counts as one effective directory for matching but never as an actual selection.
+  It can also match `symlinks` when the displayed directory is supplied as
+  a link-object path (not when the manager canonicalizes the path).
 
 ## Arguments
 
@@ -79,7 +81,7 @@ absolute path. Subsequent values are strings or reference objects; no implicit
 shell interpretation or environment expansion occurs. Empty literal arguments
 are allowed. A helper uses `run.helper` and an optional `run.args` array,
 rather than `argv`. Helper names are validated syntactically in Phase 1;
-implementations are allowlisted in Phase 3. Duplicate is available; other
+implementations are allowlisted in Phase 3. Duplicate and Follow Symbolic Links are available; other
 helper names remain unsupported until registered. See [runtime helpers](runtime-helpers.md).
 
 | Ref | Meaning |

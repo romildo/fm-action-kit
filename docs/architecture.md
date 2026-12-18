@@ -94,12 +94,19 @@ for source references, compatibility limitations and desktop smoke tests.
 See [Runtime helpers](runtime-helpers.md) for metadata and concurrency
 limitations, source references and smoke tests.
 
-### Phase 3.2: Follow Symbolic Links (planned)
+### Phase 3.2: Follow Symbolic Links (implemented)
 
-Resolve final existing targets relative to the link parent; handle
-dangling/cyclic links; encode file URIs; invoke a typed D-Bus ShowItems
-request or a suitable backend-specific reveal operation. Implement exact
-link-object runtime matching where the full selection can be transported.
+- Resolve existing targets of local symbolic links; reject invalid, mixed,
+  dangling and cyclic inputs before requesting any reveal.
+- Deduplicate canonical file URIs in input order and send a typed
+  FileManager1.ShowItems D-Bus request using gdbus.
+- Register helper-specific executable dependencies and link-kind guards.
+- Generate the bundled action for both PCManFM-Qt and Thunar. Allow
+  directory-link backgrounds explicitly for this read-only operation. Use
+  ShowIfTrue menu matching in PCManFM-Qt and link-object runtime validation
+  in both. Retain strict selection-only checks for representable custom
+  definitions.
+- Test real GLib argument parsing and a private mock FileManager1 service.
 
 ### Phase 3.3: Append images (planned)
 
