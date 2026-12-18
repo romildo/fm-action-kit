@@ -39,8 +39,43 @@ class Snapshot:
         return {"sha256": sha(self.data), "mode": self.mode}
 
 
+def resolve_directory(path: Path) -> Path:
+    """Resolve deliberate directory aliases without following configuration files.
+
+    Existing symlinks must resolve to real directories. Missing ordinary
+    components may be created later, but a dangling link is never treated
+    as a directory to be created.
+    """
+    if not path.is_absolute() or ".." in path.parts:
+        raise ManagementError(f"Expected absolute, non-traversing directory: {path}")
+    resolved = Path("/")
+    for component in path.parts[1:]:
+        candidate = resolved / component
+        try:
+            info = candidate.lstat()
+        except FileNotFoundError:
+            resolved = candidate
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            try:
+                destination = candidate.resolve(strict=True)
+                if not stat.S_ISDIR(destination.stat().st_mode):
+                    raise ManagementError(f"Directory symlink targets a non-directory: {candidate}")
+            except (OSError, RuntimeError) as exc:
+                raise ManagementError(f"Cannot resolve directory symlink {candidate}: {exc}") from exc
+            resolved = destination
+        elif stat.S_ISDIR(info.st_mode):
+            resolved = candidate
+        else:
+            raise ManagementError(f"Refusing non-directory component: {candidate}")
+    if resolved.is_relative_to(Path("/nix/store")):
+        raise ManagementError(f"Refusing Nix store configuration directory: {resolved}")
+    safe_dirs(resolved)
+    return resolved
+
+
 def safe_dirs(path: Path, *, create: bool = False) -> None:
-    """Refuse symlinked or special directory components, including Nix links."""
+    """Check canonical paths and refuse newly introduced symlinks."""
     if not path.is_absolute() or ".." in path.parts:
         raise ManagementError(f"Expected absolute, non-traversing directory: {path}")
     for part in (*reversed(path.parents), path):

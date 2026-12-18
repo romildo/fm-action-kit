@@ -161,17 +161,113 @@ class ManagementTests(unittest.TestCase):
             self.install(expected=1)
             self.assertFalse((self.root / "new-data").exists())
 
-    def test_symlinks_and_readonly_files_refused(self):
+    def test_pc_relocated_file_manager_directory(self):
+        alias = self.root / "data/file-manager"
+        alias.parent.mkdir()
+        outside = self.root / "alt/local/share/file-manager"
+        outside.mkdir(parents=True)
+        alias.symlink_to(outside, target_is_directory=True)
+        out, _ = self.install("pcmanfm-qt", "meld", "open-in-emacs", dry=True)
+        self.assertIn(f"Target: {outside / 'actions'}", out)
+        self.assertFalse((outside / "actions").exists())
+        self.assertFalse((self.root / "state").exists())
+        self.install("pcmanfm-qt", "meld", "open-in-emacs")
         loc = locations("pcmanfm-qt")
-        loc.target.parent.mkdir(parents=True)
+        self.assertEqual(loc.target, outside / "actions")
+        self.assertEqual(json.loads(loc.manifest.read_text())["target"], str(loc.target))
+        self.assertTrue((alias / "actions/fm-action-kit-meld.desktop").is_file())
+        self.assertTrue((outside / "actions/fm-action-kit-open-in-emacs.desktop").is_file())
+        self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies")
+        self.invoke("uninstall", "--backend", loc.backend, "--all")
+        self.assertTrue(alias.is_symlink())
+        self.assertEqual(list(loc.target.iterdir()), [])
+
+    def test_retargeted_link_does_not_reuse_ownership(self):
+        alias = self.root / "data/file-manager"
+        alias.parent.mkdir()
+        first = self.root / "first"
+        second = self.root / "second"
+        first.mkdir()
+        second.mkdir()
+        alias.symlink_to(first, target_is_directory=True)
+        self.install()
+        alias.unlink()
+        alias.symlink_to(second, target_is_directory=True)
+        _, err = self.install(expected=1)
+        self.assertIn("manifest does not match", err)
+        self.invoke("uninstall", "--backend", "pcmanfm-qt", "--all", expected=1)
+        self.assertTrue((first / "actions/fm-action-kit-meld.desktop").exists())
+        self.assertEqual(list(second.iterdir()), [])
+
+    def test_invalid_directory_links_refused_without_creating_destinations(self):
+        alias = self.root / "data/file-manager"
+        alias.parent.mkdir()
+        missing = self.root / "missing"
+        regular = self.root / "file"
+        regular.write_text("keep")
+        for destination in (missing, regular, alias):
+            alias.symlink_to(destination)
+            self.install(dry=True, expected=1)
+            self.install(expected=1)
+            alias.unlink()
+        self.assertFalse(missing.exists())
+        self.assertEqual(regular.read_text(), "keep")
+        self.assertFalse((self.root / "state").exists())
+
+    def test_readonly_relocated_directory_refused(self):
+        alias = self.root / "data/file-manager"
+        alias.parent.mkdir()
+        outside = self.root / "readonly"
+        outside.mkdir()
+        outside.chmod(0o555)
+        self.addCleanup(outside.chmod, 0o755)
+        alias.symlink_to(outside, target_is_directory=True)
+        _, err = self.install(dry=True, expected=1)
+        self.assertIn("Read-only configuration directory", err)
+        self.install(expected=1)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_relocated_thunar_and_xdg_state_base(self):
+        loc = locations("thunar")
+        loc.target.parent.mkdir()
+        destination = self.root / "thunar-config"
+        destination.mkdir()
+        (destination / "uca.xml").write_bytes(LEGACY)
+        loc.target.symlink_to(destination, target_is_directory=True)
+        state = self.root / "private-state"
+        state.mkdir()
+        (self.root / "state").symlink_to(state, target_is_directory=True)
+        self.install("thunar", "meld")
+        resolved = locations("thunar")
+        self.assertEqual(resolved.target, destination)
+        self.assertEqual(resolved.state, state / "fm-action-kit/thunar")
+        self.assertIn("mine", indexed(parse_document((destination / "uca.xml").read_bytes())))
+        self.invoke("uninstall", "--backend", "thunar", "--all")
+        self.assertEqual(set(indexed(parse_document((destination / "uca.xml").read_bytes()))), {"mine"})
+        self.assertTrue(loc.target.is_symlink())
+        self.assertTrue((self.root / "state").is_symlink())
+
+    def test_kit_owned_state_symlink_and_thunar_uca_symlink_refused(self):
+        loc = locations("thunar")
+        loc.state.parent.mkdir(parents=True)
+        outside = self.root / "outside"
+        outside.mkdir(mode=0o700)
+        loc.state.symlink_to(outside, target_is_directory=True)
+        self.install("thunar", expected=1)
+        self.assertEqual(list(outside.iterdir()), [])
+        loc.state.unlink()
+        loc.target.mkdir(parents=True)
+        file = outside / "uca.xml"
+        file.write_bytes(LEGACY)
+        (loc.target / "uca.xml").symlink_to(file)
+        self.install("thunar", expected=1)
+        self.assertEqual(file.read_bytes(), LEGACY)
+
+    def test_symlinked_and_readonly_action_files_refused(self):
+        loc = locations("pcmanfm-qt")
+        loc.target.mkdir(parents=True)
         outside = self.root / "outside"
         outside.mkdir()
-        loc.target.symlink_to(outside, target_is_directory=True)
-        self.install(expected=1)
-        self.install(dry=True, expected=1)
-        self.assertEqual(list(outside.iterdir()), [])
-        loc.target.unlink()
-        loc.target.mkdir()
         source = outside / "desktop"
         source.write_bytes(b"immutable")
         file = loc.target / "fm-action-kit-meld.desktop"
