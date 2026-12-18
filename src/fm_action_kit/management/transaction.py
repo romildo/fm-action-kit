@@ -149,6 +149,9 @@ def _load_recovery(loc: Locations):
             raise ManagementError(f"Cannot recover: configuration changed independently: {path}")
         check_writable(path, current)
         reversals.append(Change(key, current, snapshot))
+    # Clearing the marker is itself a required write. Check it before
+    # restoring anything, including when a recovery preview is requested.
+    check_writable(loc.pending, marker)
     return backup, marker, tuple(reversed(reversals))
 
 

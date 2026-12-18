@@ -187,6 +187,18 @@ def _publish(result: Path, parent: Path, explicit: Path | None, direction: str,
     raise AssertionError("Unreachable")
 
 
+def _resolve_parent(path: Path) -> Path:
+    # Path.resolve(strict=True) raises RuntimeError for symlink loops on
+    # Python 3.11/3.12 and OSError on newer Python versions.
+    try:
+        parent = path.resolve(strict=True)
+        if not parent.is_dir():
+            raise AppendImagesError(f"Not a directory: {str(path)!r}")
+        return parent
+    except (OSError, RuntimeError) as exc:
+        raise AppendImagesError(f"Cannot resolve directory {str(path)!r}: {exc}") from exc
+
+
 def append_images(
     paths: Iterable[str | os.PathLike[str]], *, direction: str = "vertical",
     output: str | os.PathLike[str] | None = None, align: str = "start",
@@ -203,14 +215,14 @@ def append_images(
     color = _background(background)
     explicit = None
     if output is None:
-        parents = {p.parent.resolve(strict=True) for p in sources}
+        parents = {_resolve_parent(p.parent) for p in sources}
         if len(parents) != 1:
             raise AppendImagesError("Images are in different directories; specify --output")
         parent = parents.pop()
         coder = "PNG"
     else:
         requested = Path(output)
-        parent = requested.parent.resolve(strict=True)
+        parent = _resolve_parent(requested.parent)
         explicit = parent / requested.name
         coder = _OUTPUT_FORMATS.get(explicit.suffix.lower())
         if coder is None:

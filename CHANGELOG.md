@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.0.dev9] — Phase 5.1
+
+- Convert malformed YAML scalar constructor failures and invalid Unicode into
+  normal catalog diagnostics, before rendering either backend.
+- Report unresolved image parent directories, including circular symlinks,
+  without a traceback.
+- Refuse recovery before any restoration if the pending transaction marker
+  cannot be cleared.
+- Require nonempty effective URI expansion in Thunar's local-scheme guard.
+  Existing managed Thunar actions can receive the revised command via update;
+  local edits remain protected.
+- Record the architecture review and remaining desktop, packaging and release
+  acceptance gates.
+
 ## [0.1.0.dev8] — Phase 4
 
 - Add per-user install, update, uninstall, status and recovery commands for

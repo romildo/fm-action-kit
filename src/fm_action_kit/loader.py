@@ -125,7 +125,9 @@ def load_action(text: str, source: str = "<action>") -> Action:
     try:
         # A customized SafeLoader, not the unsafe default YAML loader.
         raw = yaml.load(text, Loader=StrictSafeLoader)
-    except (yaml.YAMLError, RecursionError) as exc:
+    except (yaml.YAMLError, ValueError, OverflowError, RecursionError) as exc:
+        # SafeLoader scalar constructors may raise plain ValueError (e.g.
+        # invalid dates or Python's integer digit limit) rather than YAMLError.
         raise CatalogError((Issue(source, "/", str(exc)),)) from exc
     issues = validate_document(raw, source)
     if issues:
@@ -169,7 +171,7 @@ def load_catalog(directory: Path | None = None) -> Catalog:
             else:
                 actions[action.id] = action
                 sources[action.id] = source
-    except OSError as exc:
+    except (OSError, RecursionError) as exc:
         issues.append(Issue(str(root), "/", str(exc)))
     if not actions and not issues:
         issues.append(Issue(str(root), "/", "No YAML action definitions found"))

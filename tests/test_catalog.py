@@ -147,6 +147,24 @@ class ModelTests(unittest.TestCase):
 
 
 class ValidationTests(unittest.TestCase):
+    def test_invalid_yaml_scalar_constructors_are_catalog_errors(self):
+        for text in ("schema_version: 2026-02-30", "schema_version: " + "9" * 5000):
+            with self.subTest(text=text[:50]), self.assertRaisesRegex(CatalogError, "broken.yaml"):
+                load_action(text, "broken.yaml")
+
+    def test_invalid_unicode_rejected_before_backend_rendering(self):
+        for value, diagnostic in (("\ud800", "Not JSON-compatible"),
+                                  ("\udfff", "Not JSON-compatible"),
+                                  ("\ufffe", "forbidden by XML"),
+                                  ("\uffff", "forbidden by XML")):
+            with self.subTest(value=ascii(value)):
+                raw = definition()
+                raw["name"]["en"] = value
+                self.check_invalid(raw, diagnostic)
+        raw = definition()
+        raw["name"]["en"] = "Valid: ação \U0001f642"
+        self.assertEqual(parse(raw).name.get(), raw["name"]["en"])
+
     def check_invalid(self, raw, expected):
         with self.assertRaises(CatalogError) as ctx:
             parse(raw)
@@ -319,6 +337,16 @@ class CatalogAndCliTests(unittest.TestCase):
         self.assertIn("Comparar com Meld", output.getvalue())
         self.assertIn("duplicate\thelper (available)", output.getvalue())
         self.assertIn("follow-symlink\thelper (available)", output.getvalue())
+
+    def test_cli_accumulates_scalar_parse_errors(self):
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, redirect_stderr(err):
+            root = Path(tmp)
+            (root / "invalid-date.yaml").write_text("schema_version: 2026-02-30")
+            (root / "invalid-syntax.yaml").write_text("no: [")
+            self.assertEqual(main(["validate", "--catalog", tmp]), 1)
+        self.assertIn("invalid-date.yaml", err.getvalue())
+        self.assertIn("invalid-syntax.yaml", err.getvalue())
 
     def test_cli_error_status(self):
         output = io.StringIO()

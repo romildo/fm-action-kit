@@ -2,12 +2,13 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 4 Install and Manage (`0.1.0.dev8`). This development
+**Status:** Phase 5.1 Release Readiness Review (`0.1.0.dev9`). This development
 snapshot validates and lists definitions, generates PCManFM-Qt DES-EMA files
 or a shared Thunar UCA XML document, and implements Duplicate, Follow
 Symbolic Links and Append Images runtime helpers. Per-user installation,
 updates, uninstall, relinquishing ownership, status and interrupted-operation
-recovery are available.
+recovery are available. See the [release readiness review](docs/release-readiness.md)
+for the automated review results and remaining release gates.
 
 ## Getting started
 
