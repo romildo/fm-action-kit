@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.0.dev2] — Phase 2.2
+
+- Add a reusable DES-EMA serializer and native PCManFM-Qt adapter based on
+  libfm-qt 2.4.0 condition evaluation and field-code expansion.
+- Generate the nine compatible, direct-command actions; report unsupported
+  features and skip the two planned runtime helpers.
+- Add the `generate` CLI, selective and strict generation, and exclusive
+  artifact creation without overwriting existing files.
+- Test native count and kind predicates, context restrictions, localization,
+  GLib keyfile and argument parsing, and installed-wheel generation.
+- Document PCManFM-Qt-specific semantics and a manual desktop test procedure.
+
+Thunar, runtime helpers and installation remain planned.
+
 ## [0.1.0.dev1] — Phase 2.1
 
 - Add explicit backend capability declarations and action requirement extraction.

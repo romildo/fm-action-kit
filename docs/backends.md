@@ -1,7 +1,7 @@
 # Backend contract
 
 Phase 2.1 establishes a backend-independent assessment and generation
-interface. Concrete adapters are not yet implemented.
+interface. Phase 2.2 adds the first concrete adapter, [PCManFM-Qt](pcmanfm-qt.md).
 
 ## Modules
 
@@ -9,6 +9,9 @@ interface. Concrete adapters are not yet implemented.
   extraction from normalized action definitions.
 - `backends/diagnostics.py`: structured, per-action compatibility assessment.
 - `backends/base.py`: abstract backend, generation result and text artifacts.
+- `backends/desema.py`: reusable DES-EMA keyfile serialization.
+- `backends/pcmanfm_qt.py`: PCManFM-Qt-specific matching and rendering.
+- `output.py`: explicit flat artifact output, separate from installation.
 
 The YAML schema and normalized action model are unchanged. The public API is
 exported from `fm_action_kit.backends`.
@@ -95,9 +98,9 @@ original action definition, including fields filled by defaults during
 normalization. Each diagnostic includes a stable code, optional feature,
 message, and compatibility impact.
 
-| Compatibility | Meaning | Generate in Phase 2.1? |
+| Compatibility | Meaning | Generate in Phase 2.2? |
 | --- | --- | --- |
-| Native | All essential features can be represented; presentation warnings are allowed | Yes, when a concrete adapter exists |
+| Native | All essential features can be represented; presentation warnings are allowed | Yes |
 | Runtime validation | No unsupported essential feature, but one or more guards are required | No |
 | Unsupported | A mandatory feature or backend constraint cannot be represented, or the action excludes the backend | No |
 
@@ -140,11 +143,11 @@ with a canonical output-relative POSIX path. Absolute paths, parent traversal,
 noncanonical names, control characters, invalid UTF-8, duplicate paths and
 file/directory collisions are rejected. Artifacts are in memory only;
 the contract does not write files, follow filesystem links, merge existing
-configurations, or execute actions. A future writer must enforce containment
-and collision policy against real filesystem state as well.
+configurations, or execute actions. The separate Phase 2.2 writer checks
+flat destination paths and refuses existing files and symbolic links.
 
-No runtime guard, native renderer registry, `generate` CLI or installer is
-exposed in this stage. Even if a capability declaration marks a predicate as
+The `generate` CLI selects a native renderer by backend ID. No runtime
+guard or installer is exposed in this stage. Even if a capability declaration marks a predicate as
 runtime-checkable, the common layer will not emit that action. Future runtime
 execution must explicitly integrate and exercise its guard before lifting
 this restriction. Similarly, adapters must not declare helper-command support
@@ -154,5 +157,6 @@ unless the named helper can actually be dispatched safely.
 
 `tests/test_backends.py` provides synthetic backends for both per-action
 artifacts and aggregate output. This verifies generic contract behavior
-without implying actual file-manager compatibility. Phase 2.2 will add
-native rendering tests, escaping tests, and PCManFM-Qt-specific checks.
+without implying actual file-manager compatibility. `tests/test_pcmanfm_qt.py`
+adds native rendering tests, GLib parsing tests and PCManFM-Qt-specific checks.
+Actual desktop integration remains a separate test step.

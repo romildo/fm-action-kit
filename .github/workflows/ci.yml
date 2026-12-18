@@ -29,3 +29,5 @@ jobs:
           cd /tmp
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit validate
           /tmp/fm-action-kit-wheel-test/bin/fm-action-kit list --locale pt_BR
+          /tmp/fm-action-kit-wheel-test/bin/fm-action-kit generate --backend pcmanfm-qt --output /tmp/fm-action-kit-wheel-output
+          test "$(find /tmp/fm-action-kit-wheel-output -maxdepth 1 -type f -name '*.desktop' | wc -l)" -eq 9
