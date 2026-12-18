@@ -11,6 +11,9 @@
   loops, Nix store directories and symlinks in the kit-owned state subtree.
 - Merge Thunar entries by stable native unique ID, preserving unrelated
   XML elements, legacy actions, comments and the existing action order.
+- Resolve local edits explicitly with selective forced updates, forced
+  uninstall, or manifest-only unmanage. Keep unmanaged collisions and
+  other safety checks protected even under force.
 - Back up original bytes and modes before mutation; coordinate writers
   and recover interrupted transactions without overwriting independent edits.
 - Keep generation independent for packaging and declarative configuration.

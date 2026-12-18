@@ -6,7 +6,8 @@ A declarative toolkit for portable custom actions across Linux file managers.
 snapshot validates and lists definitions, generates PCManFM-Qt DES-EMA files
 or a shared Thunar UCA XML document, and implements Duplicate, Follow
 Symbolic Links and Append Images runtime helpers. Per-user installation,
-updates, uninstall, status and interrupted-operation recovery are available.
+updates, uninstall, relinquishing ownership, status and interrupted-operation
+recovery are available.
 
 ## Getting started
 
@@ -86,6 +87,11 @@ fm-action-kit install --backend pcmanfm-qt --action meld --action open-in-emacs
 fm-action-kit status --backend pcmanfm-qt
 fm-action-kit update --backend pcmanfm-qt --dry-run
 fm-action-kit uninstall --backend pcmanfm-qt --action meld --dry-run
+
+# If a managed action was locally edited, choose how to resolve it:
+fm-action-kit update --backend thunar --action meld --force --dry-run
+fm-action-kit uninstall --backend thunar --action meld --force --dry-run
+fm-action-kit unmanage --backend thunar --action meld --dry-run
 ```
 
 Both backends support selective installs, dependency checks, safe backups

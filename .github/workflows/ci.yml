@@ -76,11 +76,23 @@ jobs:
           test -f "$XDG_DATA_HOME/file-manager/actions/fm-action-kit-meld.desktop"
           "$kit" status --backend pcmanfm-qt | grep -q 'installed'
           "$kit" update --backend pcmanfm-qt --allow-missing-dependencies
+          desktop="$XDG_DATA_HOME/file-manager/actions/fm-action-kit-meld.desktop"
+          printf '# local edit\n' >> "$desktop"
+          "$kit" update --backend pcmanfm-qt --action meld --force --allow-missing-dependencies --dry-run
+          grep -q 'local edit' "$desktop"
+          "$kit" update --backend pcmanfm-qt --action meld --force --allow-missing-dependencies
+          if grep -q 'local edit' "$desktop"; then exit 1; fi
+          "$kit" unmanage --backend pcmanfm-qt --action meld
+          test -f "$desktop"
+          "$kit" install --backend pcmanfm-qt --action vscode-diff --allow-missing-dependencies
           "$kit" uninstall --backend pcmanfm-qt --all
-          test ! -e "$XDG_DATA_HOME/file-manager/actions/fm-action-kit-meld.desktop"
+          test -f "$desktop"
+          test ! -e "$XDG_DATA_HOME/file-manager/actions/fm-action-kit-vscode-diff.desktop"
           mkdir -p "$XDG_CONFIG_HOME/Thunar"
           printf '<actions><action><unique-id>user-custom</unique-id></action></actions>' > "$XDG_CONFIG_HOME/Thunar/uca.xml"
           "$kit" install --backend thunar --action meld --allow-missing-dependencies
           "$kit" status --backend thunar | grep -q 'installed'
-          "$kit" uninstall --backend thunar --all
+          /tmp/fm-action-kit-wheel-test/bin/python -c 'import os; from pathlib import Path; p = Path(os.environ["XDG_CONFIG_HOME"]) / "Thunar/uca.xml"; s = p.read_text(); p.write_text(s.replace("<unique-id>fm-action-kit-meld--1</unique-id>", "<local-edit/><unique-id>fm-action-kit-meld--1</unique-id>"))'
+          "$kit" status --backend thunar | grep -q 'modified'
+          "$kit" uninstall --backend thunar --all --force
           /tmp/fm-action-kit-wheel-test/bin/python -c 'import os; from xml.etree import ElementTree as ET; assert [x.text for x in ET.parse(os.environ["XDG_CONFIG_HOME"] + "/Thunar/uca.xml").findall("action/unique-id")] == ["user-custom"]'
