@@ -6,7 +6,9 @@
   PCManFM-Qt and Thunar, with selective IDs, dependency checks and dry runs.
 - Record explicit ownership and checksums in separate XDG state manifests;
   refuse unmanaged collisions, independently edited entries and unsafe
-  symlinked/read-only configuration paths.
+  symlinked/read-only action files. Accept deliberate directory relocations,
+  bind ownership to canonical targets, and refuse dangling symlinks,
+  loops, Nix store directories and symlinks in the kit-owned state subtree.
 - Merge Thunar entries by stable native unique ID, preserving unrelated
   XML elements, legacy actions, comments and the existing action order.
 - Back up original bytes and modes before mutation; coordinate writers

@@ -82,16 +82,22 @@ configuration directories are recursively removed.
 Unset, empty or relative XDG variables use the defaults `~/.local/share`,
 `~/.config` and `~/.local/state`, respectively, per the
 [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir-spec/latest/).
-Only per-user locations are considered. Paths containing parent traversal,
-symlinked components, non-user-owned or hard-linked files, special files,
-and read-only files that would have to be changed are refused. On NixOS,
-do not point these commands at Home Manager-managed symlinks or the Nix
-store. Use the generator to build files for declarative deployment instead.
+Only per-user locations are considered. Directory symlinks to existing
+directories are allowed for relocated configuration paths and the XDG state
+base. The installer resolves these aliases once, reports the resolved
+configuration directory, and operates on canonical paths. Dangling symlinks,
+symlink loops, non-directory targets, parent traversal and Nix store
+directories are refused. Individual action files (including Thunar's
+`uca.xml`) and the kit-owned state subtree must not be symlinked.
+Non-user-owned or hard-linked files, special files, and read-only files
+that would have to be changed are refused. On NixOS, use the generator
+for Home Manager-managed immutable files instead of modifying them.
 
 The private state directory contains a versioned `manifest.json`
-recording the backend, absolute configuration directory, logical action
-IDs, corresponding native identifiers, and SHA-256 checksums. Changing
-the configuration path while reusing existing state is refused.
+recording the backend, canonical absolute configuration directory, logical
+action IDs, corresponding native identifiers, and SHA-256 checksums.
+Changing the resolved configuration path (including by retargeting a
+directory symlink) while reusing existing state is refused.
 PCManFM-Qt checks exact desktop-file bytes; Thunar checks each managed
 XML entry semantically (ignoring indentation between child elements and
 attribute order). Ownership is never inferred from a file's name or a

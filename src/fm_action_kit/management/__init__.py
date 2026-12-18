@@ -19,6 +19,7 @@ from .files import (
     json_bytes,
     read_json,
     read_snapshot,
+    resolve_directory,
     sha,
 )
 from .transaction import MANIFEST, Change, Locations, require_no_pending
@@ -37,8 +38,11 @@ def locations(backend: str) -> Locations:
         target = _xdg("XDG_CONFIG_HOME", ".config") / "Thunar"
     else:
         raise ManagementError(f"Unknown management backend: {backend}")
-    state = _xdg("XDG_STATE_HOME", ".local/state") / "fm-action-kit" / backend
-    return Locations(backend, target, state)
+    # Resolve directory relocations once, then use the canonical target in
+    # both the ownership/recovery records and every filesystem operation.
+    # The kit-owned state subtree itself must still be free of symlinks.
+    state = resolve_directory(_xdg("XDG_STATE_HOME", ".local/state")) / "fm-action-kit" / backend
+    return Locations(backend, resolve_directory(target), state)
 
 
 def _desktop(action_id: str) -> str:
