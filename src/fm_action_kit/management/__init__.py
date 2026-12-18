@@ -92,11 +92,11 @@ def _rendered(result: GenerationResult) -> dict[str, dict]:
     desired: dict[str, dict] = {action_id: {} for action_id in result.generated_action_ids}
     if result.backend_id == "pcmanfm-qt":
         paths = {artifact.path: artifact.content.encode("utf-8") for artifact in result.artifacts}
-        for action_id in desired:
+        for action_id, entries in desired.items():
             key = _desktop(action_id)
             if key not in paths:
                 raise ManagementError(f"Backend omitted expected artifact: {key}")
-            desired[action_id][key] = paths.pop(key)
+            entries[key] = paths.pop(key)
         if paths:
             raise ManagementError("Unexpected generated desktop artifacts")
     elif desired:
