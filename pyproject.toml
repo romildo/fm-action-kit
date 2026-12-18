@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fm-action-kit"
-version = "0.1.0.dev7"
+version = "0.1.0.dev8"
 description = "Declarative, portable custom actions for Linux file managers"
 readme = "README.md"
 requires-python = ">=3.11"

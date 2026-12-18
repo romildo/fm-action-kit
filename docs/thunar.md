@@ -105,7 +105,8 @@ unquoted selection or catalog data into the shell.
 The real user configuration is normally
 `${XDG_CONFIG_HOME:-$HOME/.config}/Thunar/uca.xml`. Generation is not an
 installer. Do **not** replace that file if there are already custom actions.
-A merge that preserves unmanaged entries is planned for Phase 4.
+Phase 4 provides a separate [installer](installation.md) that merges
+managed entries without replacing unmanaged actions.
 
 For a first smoke test use a disposable user or test desktop session with
 no existing UCA configuration. Close Thunar in that session before copying

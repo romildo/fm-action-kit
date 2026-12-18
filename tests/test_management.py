@@ -1,0 +1,349 @@
+"""Management operates only on isolated XDG fixtures, never a live desktop."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+
+from fm_action_kit.backends.pcmanfm_qt import PcmanfmQtBackend
+from fm_action_kit.backends.thunar import ThunarBackend
+from fm_action_kit.cli import main
+from fm_action_kit.loader import load_catalog
+from fm_action_kit.management import load_ownership, locations, plan
+from fm_action_kit.management.files import (
+    ManagementError,
+    Snapshot,
+    locked,
+    read_snapshot,
+    write_change,
+)
+from fm_action_kit.management.transaction import apply
+from fm_action_kit.management.uca import indexed, parse_document
+
+LEGACY = b'''<?xml version="1.0" encoding="UTF-8"?>
+<!-- existing user configuration -->
+<actions><action custom="yes"><name>My action</name><unique-id>mine</unique-id>
+<command>echo hello</command><unknown>preserve me</unknown></action>
+<!-- retained -->
+<action><name>Legacy without ID</name></action><unknown-root/></actions>
+'''
+
+
+class ManagementTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, {
+            "HOME": str(self.root / "home"),
+            "XDG_CONFIG_HOME": str(self.root / "config"),
+            "XDG_DATA_HOME": str(self.root / "data"),
+            "XDG_STATE_HOME": str(self.root / "state"),
+        })
+        env.start()
+        self.addCleanup(env.stop)
+
+    def invoke(self, *args, expected=0):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(args)
+        self.assertEqual(code, expected, out.getvalue() + err.getvalue())
+        return out.getvalue(), err.getvalue()
+
+    def install(self, backend="pcmanfm-qt", *ids, dry=False, expected=0):
+        args = ["install", "--backend", backend, "--allow-missing-dependencies"]
+        for identity in ids or ("meld",):
+            args.extend(("--action", identity))
+        if dry:
+            args.append("--dry-run")
+        return self.invoke(*args, expected=expected)
+
+    def test_dry_install_is_read_only_even_without_directories(self):
+        for backend in ("pcmanfm-qt", "thunar"):
+            out, _ = self.install(backend, "meld", dry=True)
+            self.assertIn("Would create", out)
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_selective_pc_install_update_uninstall_and_idempotence(self):
+        loc = locations("pcmanfm-qt")
+        self.install("pcmanfm-qt", "meld", "vscode-diff")
+        own = load_ownership(loc)
+        self.assertEqual(set(own.actions), {"meld", "vscode-diff"})
+        meld = loc.target / "fm-action-kit-meld.desktop"
+        original = meld.read_bytes()
+        self.assertEqual(meld.read_text(), PcmanfmQtBackend().generate(
+            [load_catalog().get("meld")]).artifacts[0].content)
+        backups = set((loc.state / "backups").iterdir())
+        out, _ = self.install("pcmanfm-qt", "meld")
+        self.assertIn("No changes needed", out)
+        self.assertEqual(set((loc.state / "backups").iterdir()), backups)
+        unrelated = loc.target / "custom.desktop"
+        unrelated.write_bytes(b"mine")
+        out, _ = self.invoke("update", "--backend", loc.backend,
+                             "--allow-missing-dependencies", "--dry-run")
+        self.assertIn("Unchanged: meld", out)
+        self.assertNotIn("open-in-emacs", out)
+        self.invoke("uninstall", "--backend", loc.backend, "--action", "meld", "--dry-run")
+        self.assertEqual(meld.read_bytes(), original)
+        self.invoke("uninstall", "--backend", loc.backend, "--action", "meld")
+        self.assertFalse(meld.exists())
+        self.assertTrue((loc.target / "fm-action-kit-vscode-diff.desktop").exists())
+        self.assertEqual(unrelated.read_bytes(), b"mine")
+        self.assertEqual(set(load_ownership(loc).actions), {"vscode-diff"})
+        self.invoke("uninstall", "--backend", loc.backend, "--all")
+        self.assertEqual(load_ownership(loc).actions, {})
+        self.assertEqual(list(loc.target.iterdir()), [unrelated])
+
+    def test_pc_collision_even_identical_and_no_partial_install(self):
+        loc = locations("pcmanfm-qt")
+        loc.target.mkdir(parents=True)
+        file = loc.target / "fm-action-kit-vscode-diff.desktop"
+        content = PcmanfmQtBackend().generate([load_catalog().get("vscode-diff")]).artifacts[0].content
+        file.write_text(content)
+        _, err = self.install("pcmanfm-qt", "meld", "vscode-diff", expected=1)
+        self.assertIn("Unmanaged action", err)
+        self.assertFalse(loc.manifest.exists())
+        self.assertFalse((loc.target / "fm-action-kit-meld.desktop").exists())
+        self.assertEqual(file.read_text(), content)
+
+    def test_pc_edit_refused_missing_repaired_and_removed(self):
+        loc = locations("pcmanfm-qt")
+        self.install()
+        file = loc.target / "fm-action-kit-meld.desktop"
+        original = file.read_bytes()
+        file.write_bytes(b"local edit")
+        out, _ = self.invoke("status", "--backend", loc.backend)
+        self.assertIn("meld\tmodified", out)
+        self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies", expected=1)
+        self.invoke("uninstall", "--backend", loc.backend, "--all", expected=1)
+        self.assertEqual(file.read_bytes(), b"local edit")
+        file.unlink()
+        out, _ = self.invoke("status", "--backend", loc.backend)
+        self.assertIn("meld\tmissing", out)
+        self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies")
+        self.assertEqual(file.read_bytes(), original)
+        file.unlink()
+        self.invoke("uninstall", "--backend", loc.backend, "--all")
+        self.assertEqual(load_ownership(loc).actions, {})
+
+    def test_dependencies_and_strict_without_writes(self):
+        with patch("fm_action_kit.management.cli.shutil.which", return_value=None):
+            _, err = self.invoke("install", "--backend", "pcmanfm-qt", "--action", "meld",
+                                 "--dry-run", expected=1)
+            self.assertIn("missing executables: meld", err)
+            self.invoke("install", "--backend", "pcmanfm-qt", "--dry-run", expected=1)
+            self.invoke("install", "--backend", "pcmanfm-qt", "--strict",
+                        "--allow-missing-dependencies", "--dry-run", expected=1)
+        self.assertEqual(list(self.root.iterdir()), [])
+        with patch("fm_action_kit.management.cli.shutil.which",
+                   side_effect=lambda exe: "/bin/meld" if exe == "meld" else None):
+            self.invoke("install", "--backend", "pcmanfm-qt")
+        self.assertEqual(set(load_ownership(locations("pcmanfm-qt")).actions), {"meld"})
+
+    def test_update_untracked_refused(self):
+        self.invoke("update", "--backend", "pcmanfm-qt", "--action", "meld",
+                    "--dry-run", expected=1)
+
+    def test_relative_xdg_fallback_and_moved_target_refusal(self):
+        with patch.dict(os.environ, {"XDG_DATA_HOME": "relative", "XDG_STATE_HOME": ""}):
+            loc = locations("pcmanfm-qt")
+            self.assertEqual(loc.target, self.root / "home/.local/share/file-manager/actions")
+            self.assertEqual(loc.state, self.root / "home/.local/state/fm-action-kit/pcmanfm-qt")
+        self.install()
+        with patch.dict(os.environ, {"XDG_DATA_HOME": str(self.root / "new-data")}):
+            self.install(expected=1)
+            self.assertFalse((self.root / "new-data").exists())
+
+    def test_symlinks_and_readonly_files_refused(self):
+        loc = locations("pcmanfm-qt")
+        loc.target.parent.mkdir(parents=True)
+        outside = self.root / "outside"
+        outside.mkdir()
+        loc.target.symlink_to(outside, target_is_directory=True)
+        self.install(expected=1)
+        self.install(dry=True, expected=1)
+        self.assertEqual(list(outside.iterdir()), [])
+        loc.target.unlink()
+        loc.target.mkdir()
+        source = outside / "desktop"
+        source.write_bytes(b"immutable")
+        file = loc.target / "fm-action-kit-meld.desktop"
+        file.symlink_to(source)
+        self.install(expected=1)
+        self.assertEqual(source.read_bytes(), b"immutable")
+        file.unlink()
+        self.install()
+        file.chmod(0o444)
+        self.invoke("uninstall", "--backend", loc.backend, "--all", expected=1)
+        self.assertTrue(file.exists())
+
+    def thunar_fixture(self):
+        loc = locations("thunar")
+        loc.target.mkdir(parents=True)
+        path = loc.target / "uca.xml"
+        path.write_bytes(LEGACY)
+        return loc, path
+
+    def test_thunar_merge_split_profiles_and_exact_backup(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld", "vscode-diff")
+        data = path.read_bytes()
+        for snippet in (b"<!-- existing user configuration -->", b"<!-- retained -->",
+                        b'custom="yes"', b"<unknown>preserve me</unknown>",
+                        b"<unknown-root/>", b"Legacy without ID"):
+            self.assertIn(snippet, data)
+        entries = indexed(parse_document(data))
+        self.assertEqual(list(entries), [
+            "mine", "fm-action-kit-meld--1", "fm-action-kit-meld--2", "fm-action-kit-vscode-diff",
+        ])
+        self.assertEqual(set(load_ownership(loc).actions["meld"]), {
+            "fm-action-kit-meld--1", "fm-action-kit-meld--2",
+        })
+        backup = next((loc.state / "backups").iterdir())
+        self.assertEqual((backup / "0.before").read_bytes(), LEGACY)
+        self.install("thunar", "meld")
+        self.assertEqual(path.read_bytes(), data)
+        # A catalog change from two profiles to one replaces both old IDs.
+        meld = load_catalog().get("meld")
+        result = ThunarBackend().generate([replace(meld, match=meld.match[:1])])
+        with locked(loc.state):
+            apply(loc, plan(loc, load_ownership(loc), result=result).changes)
+        self.assertEqual(set(indexed(parse_document(path.read_bytes()))), {
+            "mine", "fm-action-kit-meld", "fm-action-kit-vscode-diff",
+        })
+        self.invoke("uninstall", "--backend", "thunar", "--action", "meld")
+        self.assertEqual(set(indexed(parse_document(path.read_bytes()))), {
+            "mine", "fm-action-kit-vscode-diff",
+        })
+        self.invoke("uninstall", "--backend", "thunar", "--all")
+        self.assertIn(b"Legacy without ID", path.read_bytes())
+        self.assertEqual(set(indexed(parse_document(path.read_bytes()))), {"mine"})
+
+    def test_thunar_preserves_character_reference_whitespace(self):
+        loc, path = self.thunar_fixture()
+        path.write_bytes(LEGACY.replace(b'custom="yes"', b'custom="a&#10;b&#9;c"')
+                         .replace(b"echo hello", b"echo&#13;hello"))
+        original = indexed(parse_document(path.read_bytes()))["mine"]
+        self.install(loc.backend, "meld")
+        updated = indexed(parse_document(path.read_bytes()))["mine"]
+        self.assertEqual(original.getAttribute("custom"), updated.getAttribute("custom"))
+        self.assertEqual(original.getElementsByTagName("command")[0].firstChild.data,
+                         updated.getElementsByTagName("command")[0].firstChild.data)
+
+    def test_state_directory_must_be_private_even_in_dry_run(self):
+        loc = locations("pcmanfm-qt")
+        loc.state.mkdir(parents=True, mode=0o755)
+        self.install(dry=True, expected=1)
+        self.install(expected=1)
+        self.assertFalse(loc.target.exists())
+
+    def test_thunar_local_edit_unselected_is_preserved(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld", "vscode-diff")
+        data = path.read_bytes().replace(b"<unique-id>fm-action-kit-meld--1</unique-id>",
+                                         b"<extra>local edit</extra><unique-id>fm-action-kit-meld--1</unique-id>")
+        path.write_bytes(data)
+        out, _ = self.invoke("status", "--backend", loc.backend)
+        self.assertIn("meld\tmodified", out)
+        self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies", expected=1)
+        self.invoke("uninstall", "--backend", loc.backend, "--action", "vscode-diff")
+        self.assertIn(b"<extra>local edit</extra>", path.read_bytes())
+        self.invoke("uninstall", "--backend", loc.backend, "--all", expected=1)
+
+    def test_thunar_conflict_malformed_and_dtd(self):
+        loc, path = self.thunar_fixture()
+        for contents in (
+            LEGACY.replace(b"<unique-id>mine", b"<unique-id>fm-action-kit-meld--1"),
+            b"<actions><action>",
+            b"<!DOCTYPE actions [<!ENTITY e 'bad'>]><actions>&e;</actions>",
+            b"<actions><action><unique-id>x</unique-id></action>"
+            b"<action><unique-id>x</unique-id></action></actions>",
+        ):
+            path.write_bytes(contents)
+            self.install("thunar", "meld", expected=1)
+            self.assertEqual(path.read_bytes(), contents)
+            self.assertFalse(loc.manifest.exists())
+
+    def test_thunar_missing_entry_repaired(self):
+        loc, path = self.thunar_fixture()
+        self.install("thunar", "meld")
+        doc = parse_document(path.read_bytes())
+        node = indexed(doc)["fm-action-kit-meld--2"]
+        doc.documentElement.removeChild(node)
+        path.write_bytes(doc.toxml(encoding="UTF-8"))
+        out, _ = self.invoke("status", "--backend", loc.backend)
+        self.assertIn("meld\tpartial", out)
+        self.invoke("update", "--backend", loc.backend, "--allow-missing-dependencies")
+        self.assertIn("fm-action-kit-meld--2", indexed(parse_document(path.read_bytes())))
+
+    def test_transaction_rolls_back_and_retains_backup(self):
+        loc = locations("pcmanfm-qt")
+        file = loc.target / "fm-action-kit-meld.desktop"
+        original = write_change
+
+        def interrupted(path, before, after):
+            if path == loc.manifest:
+                raise OSError("simulated write failure")
+            original(path, before, after)
+
+        with patch("fm_action_kit.management.transaction.write_change", side_effect=interrupted):
+            _, err = self.install(expected=1)
+        self.assertIn("rolled back", err)
+        self.assertFalse(file.exists())
+        self.assertFalse(loc.pending.exists())
+        self.assertFalse(loc.manifest.exists())
+        self.assertEqual(len(list((loc.state / "backups").iterdir())), 1)
+
+    def test_interrupted_transaction_recovery_and_dry_run(self):
+        loc = locations("pcmanfm-qt")
+        file = loc.target / "fm-action-kit-meld.desktop"
+
+        def failed(path, before, after):
+            if path == loc.manifest:
+                raise SystemExit("simulated process exit before manifest")
+            write_change(path, before, after)
+
+        with patch("fm_action_kit.management.transaction.write_change", side_effect=failed):
+            with self.assertRaises(SystemExit):
+                self.install()
+        self.assertTrue(file.exists())
+        self.assertTrue(loc.pending.exists())
+        self.invoke("status", "--backend", loc.backend, expected=1)
+        out, _ = self.invoke("recover", "--backend", loc.backend, "--dry-run")
+        self.assertIn("Would restore", out)
+        self.assertTrue(file.exists())
+        data = file.read_bytes()
+        file.write_bytes(b"independent edit")
+        self.invoke("recover", "--backend", loc.backend, expected=1)
+        self.assertTrue(loc.pending.exists())
+        file.write_bytes(data)
+        self.invoke("recover", "--backend", loc.backend)
+        self.assertFalse(file.exists())
+        self.assertFalse(loc.pending.exists())
+
+    def test_corrupt_or_unsafe_manifest_fails_closed(self):
+        loc = locations("pcmanfm-qt")
+        self.install()
+        manifest = json.loads(loc.manifest.read_text())
+        manifest["actions"]["meld"] = {"../victim": "a" * 64}
+        loc.manifest.write_text(json.dumps(manifest))
+        self.invoke("uninstall", "--backend", loc.backend, "--all", expected=1)
+        self.assertTrue((loc.target / "fm-action-kit-meld.desktop").exists())
+
+    def test_write_change_compare_and_no_overwrite(self):
+        path = self.root / "file"
+        path.write_bytes(b"external")
+        with self.assertRaises(ManagementError):
+            write_change(path, None, Snapshot(b"unsafe", 0o600))
+        self.assertEqual(read_snapshot(path).data, b"external")
+
+
+if __name__ == "__main__":
+    unittest.main()

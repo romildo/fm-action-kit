@@ -119,13 +119,16 @@ limitations, source references and smoke tests.
 - Both backends use an image MIME predicate and require `magick`; Thunar
   maps `image/*` to its native image category.
 
-## Phase 4: install and manage
+## Phase 4: install and manage (implemented)
 
 Selective installs, dependency checks, stable IDs, dry-run previews, ownership
 tracking, safe backups and uninstall. Respect XDG paths and preserve unmanaged
 entries. For PCManFM-Qt, generate individual files. For Thunar, merge entries
 without replacing unmanaged actions. Detect read-only configurations.
 Keep generation independent of installation to support NixOS/Home Manager.
+The management layer consumes backend artifacts without changing the generation
+contract. See [installation and management](installation.md) for the ownership
+and recovery protocol, command semantics and limitations.
 
 ## Phase 5: release 0.1.0
 
