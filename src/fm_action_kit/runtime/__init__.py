@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 
 from ..model import Action, Command, Context, Helper, RefArgument, Reference
-from .duplicate import DuplicateError
+from .duplicate import DEFAULT_NAMING, NAMING_STRATEGIES, DuplicateError
 from .duplicate import duplicate as duplicate_item
 
 EXECUTABLE = "fm-action-kit"
@@ -48,12 +48,18 @@ def _compile_duplicate(action: Action, run: Helper, selection_parent_cwd: bool) 
 def _configure_duplicate(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--selection-parent-cwd", action="store_true",
                         help="Require Thunar's selection working-directory contract")
+    parser.add_argument(
+        "--naming", choices=NAMING_STRATEGIES, default=DEFAULT_NAMING,
+        help="Destination naming strategy (default: %(default)s)",
+    )
     parser.add_argument("path", help="Path to copy, without dereferencing its final symlink")
 
 
 def _run_duplicate(args: argparse.Namespace) -> int:
     try:
-        result = duplicate_item(args.path, selection_parent_cwd=args.selection_parent_cwd)
+        result = duplicate_item(
+            args.path, naming=args.naming, selection_parent_cwd=args.selection_parent_cwd,
+        )
     except (DuplicateError, OSError, RecursionError) as exc:
         print(f"fm-action-kit: duplicate: {exc}", file=sys.stderr)
         return 1
@@ -68,7 +74,7 @@ def _run_duplicate(args: argparse.Namespace) -> int:
 # merely naming a helper in YAML cannot invoke a program or import a module.
 REGISTERED_HELPERS = MappingProxyType({
     "duplicate": HelperSpec(
-        "Create a numbered sibling copy of one local item",
+        "Create a timestamped or numbered sibling copy of one local item",
         _compile_duplicate, _configure_duplicate, _run_duplicate,
         (Reference.SELECTION_PATHS,), selection_parent_guard=True,
     ),
