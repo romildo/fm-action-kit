@@ -9,6 +9,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,7 +20,6 @@ from fm_action_kit.cli import main
 from fm_action_kit.loader import load_catalog
 from fm_action_kit.model import Context, Helper, Kind, RefArgument, Reference, SelectionCount
 from fm_action_kit.runtime.duplicate import DuplicateError, _rename_noreplace, duplicate
-
 
 STAMP = "2026-12-18.11:30:45"
 STAMP_PATCH = "fm_action_kit.runtime.duplicate._timestamp"
@@ -181,7 +181,7 @@ class DuplicateOperationTests(unittest.TestCase):
                 patch(STAMP_PATCH, return_value=STAMP),
                 ThreadPoolExecutor(max_workers=8) as pool,
             ):
-                paths = list(pool.map(lambda path: duplicate(path, naming=strategy), [source] * 8))
+                paths = list(pool.map(partial(duplicate, naming=strategy), [source] * 8))
                 self.assertEqual(len(set(paths)), 8)
                 self.assertEqual({Path(p).name for p in paths}, names)
                 self.assertTrue(all(Path(p).read_bytes() == source.read_bytes() for p in paths))
