@@ -1,0 +1,23 @@
+schema_version: 1
+id: append-images-vertical
+name:
+  en: Join Images Vertically
+  pt_BR: Unir imagens verticalmente
+description:
+  en: Join selected images vertically in natural filename order
+  pt_BR: Unir imagens selecionadas verticalmente em ordem natural dos nomes
+icon: image-x-generic
+match:
+- count:
+    min: 2
+    max: 128
+  kind: files
+  schemes:
+  - file
+  mime_types:
+  - image/*
+run:
+  helper: append-images
+  args:
+  - vertical
+  - ref: selection.paths

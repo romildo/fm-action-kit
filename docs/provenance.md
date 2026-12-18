@@ -17,6 +17,9 @@ requirements and the supplied PCManFM-Qt action collection, the Thunar
   in Phase 3.2, retaining the intention of revealing final targets while
   using typed D-Bus arguments and properly encoded URIs.
 
+- Phase 3.3 retains the original image-joining action’s intent but uses
+  ImageMagick 7 through an independently implemented, validated helper.
+
 The original scripts and legacy desktop entry source files are not
 redistributed. References supplied in comments include the PCManFM-Qt
 custom-actions collection (https://github.com/stefonarch/custom-actions/)
@@ -26,7 +29,7 @@ license, required attribution and compatibility with the project's license.
 The draft MIT license uses the collective project contributors as copyright
 holder; confirm ownership and attribution before publishing externally.
 
-Image append, desktop wallpaper, the default terminal launcher, and
+Desktop wallpaper, the default terminal launcher, and
 privileged actions are not yet included in the initial catalog. Phase 2.2.1
 generates ten direct-command actions for PCManFM-Qt; Phase 3.1 adds the
 Duplicate runtime while keeping the unrestricted bundled definition skipped

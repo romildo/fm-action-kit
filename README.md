@@ -2,10 +2,10 @@
 
 A declarative toolkit for portable custom actions across Linux file managers.
 
-**Status:** Phase 3.2 Follow Symbolic Links (`0.1.0.dev6`). This development
+**Status:** Phase 3.3 Join Images (`0.1.0.dev7`). This development
 snapshot validates and lists definitions, generates PCManFM-Qt DES-EMA files
-or a shared Thunar UCA XML document, and implements Duplicate and Follow
-Symbolic Links runtime helpers. Image append and installation remain planned.
+or a shared Thunar UCA XML document, and implements Duplicate, Follow
+Symbolic Links and Append Images runtime helpers. Installation remains planned.
 
 ## Getting started
 
@@ -33,7 +33,7 @@ fm-action-kit validate --catalog ./my-actions
 fm-action-kit generate --backend pcmanfm-qt --output ./generated/pcmanfm-qt
 ```
 
-The bundled catalog generates eleven actions and skips only Duplicate
+The bundled catalog generates thirteen actions and skips only Duplicate
 (which lacks an observable selection-only context on this backend).
 Follow Symbolic Links checks link kind in the menu and again at execution. Use a fresh output
 directory; generation does not overwrite files, install actions, or run any
@@ -61,8 +61,8 @@ for compatibility details and manual desktop testing.
 fm-action-kit generate --backend thunar --output ./generated/thunar
 ```
 
-Ten direct actions plus Duplicate and Follow Symbolic Links generate
-thirteen entries in one `uca.xml`.
+Ten direct actions plus Duplicate, Follow Symbolic Links and both image
+joining actions generate fifteen entries in one `uca.xml`.
 Thunar checks local path availability and type/count predicates in its menus.
 Additional launch-time guards enforce the file URI scheme and executable
 dependencies; the generator reports these as runtime-validation warnings.
@@ -110,6 +110,21 @@ file manager supplies that link path. Thunar cannot hide non-link
 selections at menu time but refuses them at execution.
 See [Runtime helpers](docs/runtime-helpers.md).
 
+### Join images
+
+```sh
+fm-action-kit run-helper append-images --direction vertical \
+    --output joined.png -- image1.png image2.png image3.png
+```
+
+The two context-menu actions use the same ImageMagick 7 (`magick`) helper
+with natural filename order, transparent padding and automatically named
+timestamped PNG output in the shared input directory. The direct CLI
+preserves supplied order by default and supports explicit PNG, JPEG and
+WebP output paths, alignment and padding color. Existing files are never
+replaced. See [Runtime helpers](docs/runtime-helpers.md) for supported
+static raster formats, limits and manual tests.
+
 The CLI returns 0 for success (including a whole-catalog export with
 reported skips), 1 for validation or generation errors, and 2 for incorrect
 CLI usage.
@@ -146,7 +161,7 @@ nix-shell
 ```
 
 The shell provides Python with the project's runtime and development
-dependencies, Ruff, Git, GLib’s `gdbus`, and an `fm-action-kit` command that runs the
+dependencies, Ruff, Git, GLib’s `gdbus`, ImageMagick 7, and an `fm-action-kit` command that runs the
 working tree directly. No virtual environment or pip installation is needed.
 
 ```sh
@@ -177,7 +192,7 @@ PYTHONPATH=src python -m unittest discover -s tests -v
 
 The wheel includes the shipped action catalog and schema; source checkouts use
 the canonical top-level directories. Catalog definitions are not runtime
-executables. Duplicate and Follow Symbolic Links are registered helpers.
+executables. Duplicate, Follow Symbolic Links and Append Images are registered helpers.
 
 ## License
 

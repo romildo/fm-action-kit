@@ -108,9 +108,16 @@ limitations, source references and smoke tests.
   definitions.
 - Test real GLib argument parsing and a private mock FileManager1 service.
 
-### Phase 3.3: Append images (planned)
+### Phase 3.3: Append images (implemented)
 
-Explicit input order, explicit output path, no silent overwrite.
+- Register a shared ImageMagick 7 helper and two context-menu actions.
+- GUI natural filename order, CLI input order; vertical/horizontal
+  composition without scaling; transparent padding by default.
+- Validate supported static raster files, stage under controlled filenames
+  and publish complete results without overwriting existing paths.
+- Automatic timestamped PNG in a shared directory or explicit output path.
+- Both backends use an image MIME predicate and require `magick`; Thunar
+  maps `image/*` to its native image category.
 
 ## Phase 4: install and manage
 

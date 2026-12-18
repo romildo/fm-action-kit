@@ -11,8 +11,8 @@ manual smoke test on the intended installation.
 fm-action-kit generate --backend thunar --output ./generated/thunar
 ```
 
-This writes one `uca.xml` file with twelve logical actions (thirteen entries).
-Meld has two disjoint entries; Duplicate and Follow Symbolic Links use
+This writes one `uca.xml` file with fourteen logical actions (fifteen entries).
+Meld has two disjoint entries; Duplicate, Follow Symbolic Links and the two image-joining actions use
 guarded runtime helpers. The output is deterministic and refuses to
 overwrite any existing destination. The existing catalog YAML is unchanged.
 
@@ -35,6 +35,7 @@ warnings. Generation never executes catalog commands.
 | Counts | Inclusive `<range>min-max</range>`; exact counts repeat the bound; unbounded maxima use the signed 32-bit integer limit |
 | Files | All five non-directory MIME categories: audio, image, text, video, other |
 | Directories | `<directories/>` |
+| Images | `image/*` on files maps to `<image-files/>` |
 | Any kind | All six categories, allowing mixed selections |
 | Patterns | `<patterns>`; semicolon-separated GLib case-sensitive globs, OR per item, AND across items |
 | Match alternatives | Separate entries only when type masks or count ranges prove them disjoint |
@@ -54,7 +55,7 @@ Descriptions are serialized as UCA metadata; their visibility depends on
 Thunar's interface.
 
 The following are intentionally unsupported: remote scheme lists,
-arbitrary exact or wildcard MIME predicates, link-object-only matching for direct commands,
+arbitrary exact or wildcard MIME predicates (except `image/*` on files), link-object-only matching for direct commands,
 the current containing directory reference, selection-only directory
 restrictions for direct commands, background-only restrictions, overlapping alternatives, and
 patterns whose semantics cannot be preserved (semicolon, surrounding ASCII
@@ -129,6 +130,9 @@ Suggested checks:
 - Duplicate a single file, directory and dangling symbolic link. A folder
   background click must be refused even if Duplicate is visible, and a
   multi-item selection must not show Duplicate.
+- Select two or more images: the two Join Images actions should appear.
+  A non-image mixed selection and a single image must not match. Select
+  images of different dimensions and verify padding and filename order.
 - Select multiple links to existing targets; verify Follow Symbolic Links
   reveals those targets. A mixed selection, dangling link, circular link,
   or normal folder background must not make a reveal request, even if the

@@ -84,9 +84,9 @@ def matches_entry(entry, items):
 
 
 class BackendOutputTests(unittest.TestCase):
-    def test_bundled_catalog_generates_eleven_actions(self):
+    def test_bundled_catalog_generates_thirteen_actions(self):
         result = PcmanfmQtBackend().generate(load_catalog().actions)
-        self.assertEqual(len(result.artifacts), 11)
+        self.assertEqual(len(result.artifacts), 13)
         self.assertEqual(result.skipped_action_ids, ("duplicate",))
         for artifact in result.artifacts:
             with self.subTest(artifact=artifact.path):
@@ -97,6 +97,23 @@ class BackendOutputTests(unittest.TestCase):
                 self.assertIn("TryExec", root)
                 self.assertIn("Name[pt_BR]", root)
                 self.assertTrue(artifact.path.startswith("fm-action-kit-"))
+
+    def test_append_images_mime_count_and_command(self):
+        for direction in ("vertical", "horizontal"):
+            entry = render(load_catalog().get(f"append-images-{direction}"))
+            root = entry["Desktop Entry"]
+            profile, = profiles(entry)
+            self.assertEqual(root["MimeTypes"], "all/allfiles;")
+            self.assertEqual(root["Schemes"], "file;")
+            self.assertEqual(root["TargetLocation"], "false")
+            self.assertEqual(root["TryExec"], "fm-action-kit")
+            self.assertEqual(profile["TryExec"], "magick")
+            self.assertEqual(profile["MimeTypes"], "image/*;")
+            self.assertEqual(profile["Exec"], f"fm-action-kit run-helper append-images "
+                                             f"--direction {direction} --order natural -- %F")
+            for count in (1, 2, 128, 129):
+                self.assertEqual(matches_count(root, count) and matches_count(profile, count),
+                                 2 <= count <= 128)
 
     def test_meld_count_and_homogeneity(self):
         entry = render(load_catalog().get("meld"))
@@ -379,6 +396,15 @@ class GlibTests(unittest.TestCase):
         finally:
             self.g.g_strfreev(values)
 
+    def test_append_images_round_trip_arguments(self):
+        paths = ["/tmp/ação 'quote' [0] %F.png", "/tmp/line\nbreak;$(touch nope).jpg"]
+        for direction in ("vertical", "horizontal"):
+            action = load_catalog().get(f"append-images-{direction}")
+            self.assertEqual(self.argv(self.expanded(self.get_exec(action), paths)), [
+                "fm-action-kit", "run-helper", "append-images", "--direction", direction,
+                "--order", "natural", "--", *paths,
+            ])
+
     def test_selected_paths_and_literal_field_codes(self):
         paths = ["/tmp/ação 'quote' 100% %f $HOME \\ a=b,c",
                  "/tmp/line\nbreak;$(touch nope)"]
@@ -434,9 +460,9 @@ class GenerateCliTests(unittest.TestCase):
             output = Path(tmp) / "generated"
             code, stdout, stderr = self.invoke(output)
             self.assertEqual(code, 0)
-            self.assertIn("Generated 11 file(s)", stdout)
+            self.assertIn("Generated 13 file(s)", stdout)
             self.assertIn("Skipped: duplicate", stderr)
-            self.assertEqual(len(list(output.glob("*.desktop"))), 11)
+            self.assertEqual(len(list(output.glob("*.desktop"))), 13)
             existing = output / "fm-action-kit-meld.desktop"
             before = existing.read_bytes()
             code, _, stderr = self.invoke(output, "--action", "meld")
