@@ -68,8 +68,8 @@ UCA has no native `TryExec` feature, and its path-availability check uses
 `g_file_get_path()`, not an exact URI scheme test. The generated shell
 command therefore:
 
-1. Verifies that every effective URI starts with the `file:` scheme,
-   before launching the command.
+1. Requires at least one effective URI and verifies that every such URI
+   starts with the `file:` scheme, before launching the command.
 2. Verifies each required executable (the program itself plus any explicit
    dependencies), using absolute paths or a search of the invoking shell's
    PATH for executable files rather than shell builtins or functions.

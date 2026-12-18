@@ -100,7 +100,9 @@ _HAS_EXEC = _literal(
 # tells Thunar that this entry supports multiple selections, even when
 # the actual command needs only a singular argument or no reference.
 _LOCAL_GUARD = (
-    'for _uri in %U; do case "$_uri" in file:*) ;; *) '
+    'set -- %U; [ "$#" -gt 0 ] || '
+    "{ printf 'fm-action-kit: no effective URIs supplied\\n' >&2; exit 1; }; "
+    'for _uri do case "$_uri" in file:*) ;; *) '
     "printf 'fm-action-kit: non-file URI refused\\n' >&2; exit 1;; "
     'esac; done; '
 )

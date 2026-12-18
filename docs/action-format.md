@@ -46,8 +46,10 @@ run:
 
 Translations use language identifiers such as `en`, `fr` and `pt_BR`.
 Lookup falls back from exact language/region to language to English.
-No control characters are permitted in action text or arguments; selected
-filesystem paths themselves are supplied separately at invocation.
+Action text and arguments must contain valid Unicode scalar values and
+exclude ASCII control characters and U+FFFE/U+FFFF, which cannot be
+serialized in XML. Selected filesystem paths themselves are supplied
+separately at invocation.
 
 ## Matching
 

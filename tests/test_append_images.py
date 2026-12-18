@@ -46,6 +46,27 @@ class RegistryTests(unittest.TestCase):
                 self.assertEqual(PcmanfmQtBackend().generate([item]).artifacts, ())
                 self.assertEqual(ThunarBackend().generate([item]).artifacts, ())
 
+    def test_circular_parent_is_a_clean_diagnostic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            loop = root / "loop"
+            loop.symlink_to(loop, target_is_directory=True)
+            for paths, output in (
+                ([loop / "a.png", loop / "b.png"], None),
+                ([root / "a.png", root / "b.png"], loop / "output.png"),
+            ):
+                with self.subTest(output=output):
+                    with self.assertRaisesRegex(AppendImagesError, "Cannot resolve directory"):
+                        append_images(paths, output=output)
+                    args = ["run-helper", "append-images"]
+                    if output:
+                        args.extend(("--output", str(output)))
+                    err = io.StringIO()
+                    with redirect_stderr(err):
+                        self.assertEqual(main([*args, "--", *map(str, paths)]), 1)
+                    self.assertIn("Cannot resolve directory", err.getvalue())
+            self.assertEqual(list(root.iterdir()), [loop])
+
     def test_minimum_count_and_invalid_background(self):
         for paths in ([], ["one.png"], ["one.png"] * 129):
             with self.assertRaisesRegex(AppendImagesError, "Select between"):

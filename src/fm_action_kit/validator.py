@@ -40,7 +40,9 @@ def validate_document(document: Any, source: str = "<action>") -> tuple[Issue, .
     """Return all structural issues; cross-field checks run on structurally valid data."""
     try:
         # Safe YAML can still contain recursive aliases, sets, dates, and binary data.
-        json.dumps(document, allow_nan=False)
+        # Encoding explicitly also rejects surrogate escapes constructed by
+        # YAML or present in a programmatically supplied document.
+        json.dumps(document, allow_nan=False, ensure_ascii=False).encode("utf-8")
     except (ValueError, TypeError, RecursionError) as exc:
         return (Issue(source, "/", f"Not JSON-compatible: {exc}"),)
 
@@ -69,6 +71,8 @@ def _semantic(document: dict[str, Any], source: str) -> tuple[Issue, ...]:
         if isinstance(value, str):
             if any(ord(char) < 32 or ord(char) == 127 for char in value):
                 reject(pointer(path), "Control characters are not supported in action definitions")
+            if any(char in "\ufffe\uffff" for char in value):
+                reject(pointer(path), "Unicode characters forbidden by XML are not supported")
         elif isinstance(value, list):
             for index, item in enumerate(value):
                 walk(item, (*path, index))

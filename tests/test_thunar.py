@@ -189,7 +189,7 @@ class ThunarShellTests(unittest.TestCase):
     def expand(self, command, paths, uris):
         # Only nondeprecated codes are generated; the first Thunar pass copies
         # them (and %%) unchanged. The Xfce pass quotes every substituted word.
-        values = {"f": [str(paths[0])], "F": list(map(str, paths)),
+        values = {"f": list(map(str, paths[:1])), "F": list(map(str, paths)),
                   "u": uris[:1], "U": uris}
         return re.sub(r"%([%fFuU])",
                       lambda m: "%" if m[1] == "%" else
@@ -197,7 +197,9 @@ class ThunarShellTests(unittest.TestCase):
 
     def run_action(self, action, *, paths=None, uris=None, path=None, cwd=None):
         entry, = entries(action)
-        command = self.expand(entry.findtext("command"), paths or self.paths, uris or self.uris)
+        command = self.expand(entry.findtext("command"),
+                              self.paths if paths is None else paths,
+                              self.uris if uris is None else uris)
         return subprocess.run(
             ["/bin/sh", "-c", command], cwd=cwd or self.root, capture_output=True,
             env={**os.environ, "PATH": str(self.bin) if path is None else path},
@@ -218,6 +220,13 @@ class ThunarShellTests(unittest.TestCase):
         self.assert_args(self.run_action(action), [
             *args, prefix + str(self.paths[0]), *map(str, self.paths), self.uris[0], *self.uris,
         ])
+
+    def test_scheme_guard_rejects_missing_uri_expansion(self):
+        action = action_with(argv=[str(self.program), "do not execute"])
+        result = self.run_action(action, paths=[], uris=[])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(b"no effective URIs supplied", result.stderr)
 
     def test_scheme_guard_rejects_any_non_file_uri(self):
         action = action_with(argv=[str(self.program), {"ref": "selection.paths"}])

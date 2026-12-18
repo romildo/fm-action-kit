@@ -187,8 +187,10 @@ fm-action-kit recover --backend thunar
 
 Recovery restores files still in the recorded post-operation state, skips
 files already in their original state, and refuses to overwrite
-independent modifications. If it cannot recover, inspect the error and
-the backup together rather than removing the marker. The backups also
+independent modifications. Recovery also checks that the pending marker
+can be removed before restoring any configuration files. If it cannot
+recover, inspect the error and the backup together rather than removing
+the marker. The backups also
 allow manual restoration of previous configurations and their matching
 manifest. Dry runs create no directories, files, locks or backups.
 A failed non-dry-run operation may create its private state directory

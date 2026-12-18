@@ -133,10 +133,21 @@ and recovery protocol, command semantics and limitations.
 
 ## Phase 5: release 0.1.0
 
-Desktop integration testing on PCManFM-Qt and Thunar, actual runtime tests for
-helpers, complete documentation, packaging, user review. The default terminal,
-wallpaper and image actions need additional backend and behavior design.
-Root actions remain deferred; the legacy test action is a fixture only.
+- **5.1 — Architecture and code review (implemented):** review the validation,
+  backend, runtime and management contracts, address reproduced defects, and
+  record remaining release gates in the [release readiness review](release-readiness.md).
+- **5.2 — Desktop integration:** verify the generated actions and management
+  workflow on real PCManFM-Qt and Thunar sessions, recording versions,
+  results and known native limitations.
+- **5.3 — Packaging and documentation:** verify clean source and wheel
+  installation, development on NixOS, dependency documentation and release
+  metadata. Keep declarative system-wide integration in Phase 6.
+- **5.4 — Release:** after review and acceptance of the preceding gates,
+  finalize version 0.1.0, tag and publish.
+
+The default terminal, wallpaper and further image actions need additional
+backend and behavior design. Root actions remain deferred; the legacy test
+action is a fixture only.
 
 ## Phase 6: additional backends and distribution
 

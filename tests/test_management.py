@@ -615,6 +615,32 @@ class ManagementTests(unittest.TestCase):
         self.assertFalse(file.exists())
         self.assertFalse(loc.pending.exists())
 
+    def test_recovery_preflights_pending_marker_removal(self):
+        loc = locations("pcmanfm-qt")
+        file = loc.target / "fm-action-kit-meld.desktop"
+
+        def interrupted(path, before, after):
+            if path == loc.manifest:
+                raise SystemExit("simulated interruption")
+            write_change(path, before, after)
+
+        with (
+            patch("fm_action_kit.management.transaction.write_change", side_effect=interrupted),
+            self.assertRaises(SystemExit),
+        ):
+            self.install()
+        loc.pending.chmod(0o444)
+        original = file.read_bytes()
+        for options in (("--dry-run",), ()):
+            _, err = self.invoke("recover", "--backend", loc.backend, *options, expected=1)
+            self.assertIn("Read-only configuration file", err)
+            self.assertEqual(file.read_bytes(), original)
+            self.assertTrue(loc.pending.exists())
+        loc.pending.chmod(0o600)
+        self.invoke("recover", "--backend", loc.backend)
+        self.assertFalse(file.exists())
+        self.assertFalse(loc.pending.exists())
+
     def test_corrupt_or_unsafe_manifest_fails_closed(self):
         loc = locations("pcmanfm-qt")
         self.install()
