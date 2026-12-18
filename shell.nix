@@ -28,4 +28,5 @@ pkgs.mkShell {
 
   # Test-only library path: no global LD_LIBRARY_PATH or runtime dependency.
   FM_ACTION_KIT_TEST_GLIB = "${pkgs.lib.getLib pkgs.glib}/lib/libglib-2.0.so.0";
+  FM_ACTION_KIT_TEST_XFCEUTIL = "${pkgs.lib.getLib (pkgs.libxfce4util or pkgs.xfce.libxfce4util)}/lib/libxfce4util.so.7";
 }

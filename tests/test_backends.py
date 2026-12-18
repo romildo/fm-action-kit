@@ -46,8 +46,9 @@ class TestBackend(Backend):
 
     __test__ = False  # pytest should not collect the fake adapter as a test class.
 
-    def __init__(self, capabilities, *, aggregate=False, diagnostics=(), output=None):
-        super().__init__(capabilities)
+    def __init__(self, capabilities, *, aggregate=False, diagnostics=(), output=None,
+                 implemented_runtime_checks=()):
+        super().__init__(capabilities, implemented_runtime_checks=implemented_runtime_checks)
         self.aggregate = aggregate
         self.extra = diagnostics
         self.output = output
@@ -349,6 +350,37 @@ class GenerationTests(unittest.TestCase):
         self.assertIn(DiagnosticCode.RUNTIME_GENERATION_DEFERRED,
                       {d.code for d in result.assessments[1].diagnostics})
         self.assertEqual(result.artifacts, (Artifact("demo.txt", "demo"),))
+
+    def test_all_runtime_predicates_must_be_implemented(self):
+        action = demo_action()
+        checks = {Feature.LOCAL_SCHEME, Feature.SINGLE_DEPENDENCY}
+        caps = BackendCapabilities(
+            "example", native=features(action) - checks, runtime_checks=checks
+        )
+        partial = TestBackend(caps, implemented_runtime_checks={Feature.LOCAL_SCHEME})
+        self.assertEqual(partial.generate([action]).skipped_action_ids, ("demo",))
+        self.assertEqual(partial.calls, [])
+        backend = TestBackend(caps, implemented_runtime_checks=checks)
+        result = backend.generate([action])
+        self.assertEqual(result.generated_action_ids, ("demo",))
+        self.assertEqual(result.skipped_action_ids, ())
+        self.assertEqual(result.artifacts, (Artifact("demo.txt", "demo"),))
+        self.assertIs(result.assessments[0].compatibility, Compatibility.RUNTIME_VALIDATION)
+        self.assertNotIn(DiagnosticCode.RUNTIME_GENERATION_DEFERRED,
+                         {d.code for d in result.assessments[0].diagnostics})
+
+    def test_implemented_guard_cannot_override_unsupported(self):
+        action = demo_action()
+        checks = {Feature.LOCAL_SCHEME}
+        caps = BackendCapabilities(
+            "example", native=features(action) - checks - {Feature.SELECTION_PATH},
+            runtime_checks=checks,
+        )
+        backend = TestBackend(caps, implemented_runtime_checks=checks)
+        self.assertEqual(backend.generate([action]).skipped_action_ids, ("demo",))
+        self.assertEqual(backend.calls, [])
+        with self.assertRaisesRegex(BackendError, "must be declared"):
+            TestBackend(caps, implemented_runtime_checks={Feature.SELECTION_PATH})
 
     def test_no_supported_actions_does_not_call_renderer(self):
         backend = TestBackend(BackendCapabilities("example"))

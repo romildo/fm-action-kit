@@ -9,7 +9,7 @@ from pathlib import PurePosixPath
 from typing import final
 
 from ..model import Action
-from .capabilities import BackendCapabilities, Compatibility
+from .capabilities import BackendCapabilities, Compatibility, Feature
 from .diagnostics import Assessment, Diagnostic, DiagnosticCode, assess_action
 
 
@@ -51,24 +51,18 @@ class GenerationResult:
     backend_id: str
     assessments: tuple[Assessment, ...]
     artifacts: tuple[Artifact, ...]
-
-    @property
-    def generated_action_ids(self) -> tuple[str, ...]:
-        return tuple(
-            item.action_id for item in self.assessments
-            if item.compatibility is Compatibility.NATIVE
-        )
+    generated_action_ids: tuple[str, ...]
 
     @property
     def skipped_action_ids(self) -> tuple[str, ...]:
         return tuple(
             item.action_id for item in self.assessments
-            if item.compatibility is not Compatibility.NATIVE
+            if item.action_id not in self.generated_action_ids
         )
 
 
 class Backend(ABC):
-    """Assess validated actions and render a collection of native actions.
+    """Assess validated actions and render native or explicitly guarded actions.
 
     Concrete implementations must return artifacts, not write them. They may
     refine the common assessment by adding diagnostics for constraints that
@@ -76,8 +70,14 @@ class Backend(ABC):
     common diagnostics or override the fail-closed generation policy.
     """
 
-    def __init__(self, capabilities: BackendCapabilities):
+    def __init__(
+        self, capabilities: BackendCapabilities, *,
+        implemented_runtime_checks: Iterable[Feature] = (),
+    ):
         self._capabilities = capabilities
+        self._implemented_runtime_checks = frozenset(Feature(f) for f in implemented_runtime_checks)
+        if not self._implemented_runtime_checks <= capabilities.runtime_checks:
+            raise BackendError("Implemented runtime checks must be declared in capabilities")
 
     @property
     def capabilities(self) -> BackendCapabilities:
@@ -103,22 +103,29 @@ class Backend(ABC):
 
     @final
     def generate(self, actions: Iterable[Action]) -> GenerationResult:
-        """Render only fully native actions, reporting every skipped action.
+        """Render native actions and actions whose every runtime check is implemented.
 
-        Runtime validation is planned but not available in Phase 2.1. A
-        future guard implementation must be integrated explicitly before any
-        runtime-validation action can be emitted.
+        Merely declaring eligibility for runtime validation is insufficient.
+        Unsupported actions and actions with unimplemented predicates are skipped.
         """
         ordered = sorted(actions, key=lambda action: action.id)
         if len({action.id for action in ordered}) != len(ordered):
             raise BackendError("Duplicate action IDs in generation input")
 
-        native = []
+        renderable = []
         assessments = []
         for action in ordered:
             assessment = self.assess(action)
-            if assessment.compatibility is Compatibility.NATIVE:
-                native.append(action)
+            guarded = (
+                assessment.compatibility is Compatibility.RUNTIME_VALIDATION
+                and all(
+                    d.feature in self._implemented_runtime_checks
+                    for d in assessment.diagnostics
+                    if d.impact is Compatibility.RUNTIME_VALIDATION
+                )
+            )
+            if assessment.compatibility is Compatibility.NATIVE or guarded:
+                renderable.append(action)
             elif assessment.compatibility is Compatibility.RUNTIME_VALIDATION:
                 assessment = replace(
                     assessment,
@@ -133,12 +140,13 @@ class Backend(ABC):
                 )
             assessments.append(assessment)
 
-        artifacts = tuple(self._render(tuple(native))) if native else ()
-        if native and not artifacts:
-            raise BackendError("Backend returned no artifacts for native actions")
+        artifacts = tuple(self._render(tuple(renderable))) if renderable else ()
+        if renderable and not artifacts:
+            raise BackendError("Backend returned no artifacts for compatible actions")
         _check_artifacts(artifacts)
         return GenerationResult(
-            self.id, tuple(assessments), tuple(sorted(artifacts, key=lambda item: item.path))
+            self.id, tuple(assessments), tuple(sorted(artifacts, key=lambda item: item.path)),
+            tuple(action.id for action in renderable),
         )
 
     @abstractmethod

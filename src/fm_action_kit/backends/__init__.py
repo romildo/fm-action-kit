@@ -1,7 +1,4 @@
-"""Backend capability model and generation interface.
-
-Concrete file-manager adapters are added in later stages.
-"""
+"""Backend capability model and generation interface."""
 
 from .base import Artifact, Backend, BackendError, GenerationResult
 from .capabilities import (

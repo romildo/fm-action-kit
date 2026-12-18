@@ -1,7 +1,8 @@
 # Backend contract
 
 Phase 2.1 establishes a backend-independent assessment and generation
-interface. Phase 2.2 adds the first concrete adapter, [PCManFM-Qt](pcmanfm-qt.md).
+interface. The concrete adapters are [PCManFM-Qt](pcmanfm-qt.md) (Phase 2.2)
+and [Thunar](thunar.md) (Phase 2.3).
 
 ## Modules
 
@@ -11,6 +12,7 @@ interface. Phase 2.2 adds the first concrete adapter, [PCManFM-Qt](pcmanfm-qt.md
 - `backends/base.py`: abstract backend, generation result and text artifacts.
 - `backends/desema.py`: reusable DES-EMA keyfile serialization.
 - `backends/pcmanfm_qt.py`: PCManFM-Qt-specific matching and rendering.
+- `backends/thunar.py`: aggregate UCA XML and guarded shell argument transport.
 - `output.py`: explicit flat artifact output, separate from installation.
 
 The Phase 2.2.1 extension adds `target.paths` to schema version 1 and the
@@ -103,10 +105,10 @@ original action definition, including fields filled by defaults during
 normalization. Each diagnostic includes a stable code, optional feature,
 message, and compatibility impact.
 
-| Compatibility | Meaning | Generate in Phase 2.2? |
+| Compatibility | Meaning | Generate? |
 | --- | --- | --- |
 | Native | All essential features can be represented; presentation warnings are allowed | Yes |
-| Runtime validation | No unsupported essential feature, but one or more guards are required | No |
+| Runtime validation | No unsupported essential feature, but one or more guards are required | Only if every required guard is implemented |
 | Unsupported | A mandatory feature or backend constraint cannot be represented, or the action excludes the backend | No |
 
 Unsupported takes precedence over runtime validation. An incompatible
@@ -118,7 +120,10 @@ The backend must still provide a usable action label.
 ## Concrete adapter interface
 
 Extend `Backend`, declare `BackendCapabilities` in its constructor, and
-implement `_render(actions)` for a tuple of fully native, normalized actions.
+implement `_render(actions)` for a tuple of compatible, normalized actions.
+A backend with verified runtime guards explicitly passes
+`implemented_runtime_checks` to the constructor. This set must be a subset
+of its declared runtime-checkable capabilities. By default it is empty.
 The public `assess(action)` and `generate(actions)` entry points implement
 the common policy. Override `additional_diagnostics(action)` for constraints
 not expressible by a feature set. These diagnostics may only add
@@ -129,9 +134,10 @@ actions) to `generate`. For each call:
 
 1. Sort actions by stable ID and reject duplicate IDs.
 2. Assess each whole action, including backend include/exclude filters.
-3. Retain only native actions for rendering. Record a deferred-generation
-   diagnostic for runtime-validation actions; skip unsupported actions.
-4. Invoke the renderer at most once with the native actions.
+3. Retain native actions and actions for which every required runtime guard
+   is explicitly implemented. Record a deferred-generation diagnostic for
+   any other runtime-validation action; skip unsupported actions.
+4. Invoke the renderer at most once with the retained actions.
 5. Validate the returned artifacts and sort them by path.
 
 Rendering a collection, rather than a single action per call, supports
@@ -143,7 +149,8 @@ cannot inspect native syntax or verify semantic fidelity of concrete output;
 adapter tests and desktop integration tests are required.
 
 `GenerationResult` provides per-action assessments, generated and skipped
-action IDs, and a tuple of `Artifact` objects. Each artifact is UTF-8 text
+action IDs (based on actual rendering eligibility rather than compatibility
+level alone), and a tuple of `Artifact` objects. Each artifact is UTF-8 text
 with a canonical output-relative POSIX path. Absolute paths, parent traversal,
 noncanonical names, control characters, invalid UTF-8, duplicate paths and
 file/directory collisions are rejected. Artifacts are in memory only;
@@ -151,11 +158,15 @@ the contract does not write files, follow filesystem links, merge existing
 configurations, or execute actions. The separate Phase 2.2 writer checks
 flat destination paths and refuses existing files and symbolic links.
 
-The `generate` CLI selects a native renderer by backend ID. No runtime
-guard or installer is exposed in this stage. Even if a capability declaration marks a predicate as
-runtime-checkable, the common layer will not emit that action. Future runtime
-execution must explicitly integrate and exercise its guard before lifting
-this restriction. Similarly, adapters must not declare helper-command support
+The `generate` CLI selects a renderer by backend ID. Phase 2.3 integrates
+Thunar's runtime guards for local URI schemes and executable dependencies;
+other backends continue to use only their declared native predicates.
+Such actions still have runtime-validation compatibility and warning
+diagnostics; checking at launch does not hide menu entries. Selective
+generation and `--strict` require all requested actions to be emitted,
+including those with implemented guards. They do not require all predicates
+to be native. No installer is exposed and no commands from the catalog are
+executed during generation. Adapters must not declare helper-command support
 unless the named helper can actually be dispatched safely.
 
 ## Testing
@@ -164,4 +175,7 @@ unless the named helper can actually be dispatched safely.
 artifacts and aggregate output. This verifies generic contract behavior
 without implying actual file-manager compatibility. `tests/test_pcmanfm_qt.py`
 adds native rendering tests, GLib parsing tests and PCManFM-Qt-specific checks.
-Actual desktop integration remains a separate test step.
+`tests/test_thunar.py` tests XML, source-derived matching, real POSIX shell
+execution of harmless fixture commands, and (when available) actual
+libxfce4util field-code expansion. Desktop integration remains a separate
+test step.
